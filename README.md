@@ -25,10 +25,23 @@ Pick your project folders, press "Make my recap", and it opens in your browser. 
 - Your busiest hour, longest streak and most ridiculous channel rack
 - Your own exported songs playing in the background
 - A picture to share
+- A QR code to watch it on your phone
+
+## On your phone
+
+Press "View on your phone" on the first or last slide and scan the code. It works on any network. Keep the recap open on your computer while you watch.
+
+This makes a temporary `https` link with [Cloudflare's free tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). The first time, FL Recap downloads Cloudflare's tunnel program (20 to 60 MB) and checks that it's the real one. You don't need an account.
+
+If Cloudflare is busy, the link comes from [localtunnel](https://theboroer.github.io/localtunnel-www/) instead. It shows a warning page first and asks for a password, which FL Recap shows under the code.
+
+It isn't available in Docker or with `--folder`.
 
 ## Privacy
 
-Everything stays on your computer. Your projects are only read, never changed, and nothing is uploaded. The code is all here if you want to check.
+Your projects are only read, never changed. Your recap stays on your computer unless you press "View on your phone". Then anyone with the link can open that recap and its songs, and they pass through Cloudflare's or localtunnel's servers. With localtunnel, the stretch between your computer and its server isn't encrypted, and the password is your computer's public internet address.
+
+The link has a random key and stops working shortly after you close the recap on your computer. The code is all here if you want to check.
 
 ## Run the code yourself
 
@@ -74,5 +87,7 @@ Every pattern and lookup table is in `rules.py`: how samples are sorted into kic
 Run the tests with `python test_recap.py`. To build the app, run `pip install pyinstaller pillow`, then `python make_app.py`. Pushing a tag like `v1.0.0` makes GitHub build the Windows and Mac apps and add them to a release.
 
 </details>
+
+The recap includes the Barlow font, under the SIL Open Font License (`FONT-LICENSE.txt`).
 
 Not affiliated with Image-Line. FL Studio is their trademark.

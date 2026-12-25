@@ -123,6 +123,7 @@ def build(saves, year, ids={}, templates=()):
     gens, fx, samples, keys, bpms = C(), C(), C(), C(), C()
     vst_i, vst_fx, fl_i, fl_fx, makers, prog, moves, bass, kinds = C(), C(), C(), C(), C(), C(), C(), C(), collections.defaultdict(C)
     monthly = [C() for _ in range(12)]
+    at_hour = [0] * 24     # how many projects were worked on during each hour of the day
     tempo, bass_other, modes, loops = [C() for _ in SLOTS], C(), C(), []
     projects, notes, started, audio, chorded = [], 0, 0, {}, 0
     for g in groups.values():
@@ -132,6 +133,7 @@ def build(saves, year, ids={}, templates=()):
         started += new
         days = {dt.date.fromtimestamp(s["mtime"]) for s in g}
         spent = credit(g, new, limit, share); hours, opened = (sum(c[i] for c in spent) / 3600 for i in (1, 2))
+        for h in {dt.datetime.fromtimestamp(s["mtime"]).hour for s in g}: at_hour[h] += 1
         names = C(n for s in g if not UNNAMED.match(n := base(s["path"])))
         name = names.most_common(1)[0][0] if names else "untitled"
         tpl = template_of(items(g[0], ids), bags); from_template += bool(tpl)
@@ -229,5 +231,5 @@ def build(saves, year, ids={}, templates=()):
         top_projects=[dict(p, hours=round(p["hours"], 1)) for p in named[:10]],
         gens=top(gens), fx=top(fx), n_plugins=len(set(gens) | set(fx)), samples=top(samples), n_samples=len(samples),
         keys=top(keys), bpms=top(C({str(k): v for k, v in bpms.items()})), notes=notes,
-        hour=hour, wday=wday, days={d.isoformat(): n for d, n in sorted(day.items())}, streak=best, streak_end=end.isoformat(),
+        hour=hour, at_hour=at_hour, wday=wday, days={d.isoformat(): n for d, n in sorted(day.items())}, streak=best, streak_end=end.isoformat(),
         longest=round((long[1] - long[0]) / 3600, 1), longest_day=dt.date.fromtimestamp(long[0]).isoformat())
