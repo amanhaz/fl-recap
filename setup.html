@@ -22,6 +22,7 @@ function add(v){const d=document.createElement('div');d.className='row';const i=
  const x=document.createElement('button');x.textContent='Remove';x.onclick=()=>d.remove();d.append(i,x);$('#rows').append(d);return i}
 const paths=()=>[...document.querySelectorAll('#rows input')].map(i=>i.value.trim().replace(/^"|"$/g,'')).filter(Boolean);
 S.folders.forEach(add);$('#year').value=S.year;
+setInterval(()=>api('/status').catch(()=>{}),20000);
 const gone=()=>msg('FL Recap has stopped running. Start it again.');
 if(!S.pick)$('#pick').hidden=true;
 $('#type').onclick=()=>add('').focus();

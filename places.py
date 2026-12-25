@@ -8,6 +8,16 @@ def reg(key, name):
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k: return os.path.expandvars(winreg.QueryValueEx(k, name)[0])
     except OSError: return None
 
+FROZEN = getattr(sys, "frozen", False)   # running as the downloadable app rather than with Python
+
+def assets(): return sys._MEIPASS if FROZEN else os.path.dirname(os.path.abspath(__file__))
+
+def data_folder():
+    """Where recaps are kept: beside the code, or in the computer's app data folder for the app."""
+    if not FROZEN: return os.path.join(assets(), "output")
+    base = os.environ.get("LOCALAPPDATA") if sys.platform == "win32" else os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    return os.path.join(base or os.path.expanduser("~"), "FL Recap")
+
 HOME = os.path.expanduser("~")
 FL = r"Software\Image-Line\Shared\Paths"
 

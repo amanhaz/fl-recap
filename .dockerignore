@@ -1,4 +1,8 @@
 output
+build
+dist
+.github
+make_app.py
 .git
 docs
 __pycache__

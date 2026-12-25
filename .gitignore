@@ -1,4 +1,7 @@
 output/
+build/
+dist/
 .env
 __pycache__/
 *.flp
+*.spec

@@ -1,0 +1,35 @@
+# Push a tag like v1.0.0 and GitHub builds the apps and adds them to a release.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - {os: windows-latest, file: FL-Recap.exe}
+          - {os: macos-latest, file: FL-Recap-Mac.zip}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: python test_recap.py
+      - run: pip install pyinstaller pillow
+      - run: python make_app.py
+        env: {VERSION: "${{ github.ref_name }}"}
+      - if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "dist/FL Recap.app" dist/FL-Recap-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with: {name: "${{ matrix.file }}", path: "dist/${{ matrix.file }}"}
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {merge-multiple: true}
+      - run: sha256sum FL-Recap* > SHA256.txt && gh release create "$GITHUB_REF_NAME" FL-Recap* SHA256.txt --generate-notes --repo "$GITHUB_REPOSITORY"
+        env: {GH_TOKEN: "${{ github.token }}"}

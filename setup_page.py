@@ -1,15 +1,29 @@
 """The page that asks where your projects are. It stops once the recap opens, unless it's started with --serve."""
-import json, mimetypes, os, re, time, zoneinfo, secrets, subprocess, sys, threading, webbrowser
+import json, mimetypes, os, re, time, zoneinfo, secrets, subprocess, sys, tempfile, threading, traceback, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 import places
 
-HERE = Path(__file__).resolve().parent
-SAVED = HERE / "output" / "folders.json"
-PICK = ("import tkinter as t;from tkinter import filedialog as f;r=t.Tk();r.withdraw();r.attributes('-topmost',True);"
-        "import sys;sys.stdout.buffer.write(f.askdirectory(title='Choose a folder with FL Studio projects').encode())")
+HERE = Path(places.assets())
+DATA = Path(places.data_folder())
+SAVED = DATA / "folders.json"
+QUIET = 180   # seconds without a sign of the page before giving up on it
+
+def pick(answer):
+    """Shows the folder window and writes the choice to a file. Runs as its own process because Tk wants the main thread."""
+    import tkinter
+    from tkinter import filedialog
+    root = tkinter.Tk(); root.withdraw(); root.attributes("-topmost", True)
+    Path(answer).write_text(filedialog.askdirectory(title="Choose a folder with FL Studio projects"), encoding="utf-8")
+
+def ask_folder():
+    with tempfile.TemporaryDirectory() as d:
+        answer = os.path.join(d, "answer")
+        me = [sys.executable] if places.FROZEN else [sys.executable, str(HERE / "recap.py")]
+        subprocess.run(me + ["--pick", answer], capture_output=True, stdin=subprocess.DEVNULL)
+        return Path(answer).read_text(encoding="utf-8") if os.path.exists(answer) else None
 
 def remembered():
     try:
@@ -28,6 +42,7 @@ def use_timezone(name):
 def run(make, Problem, year, show, serve=None):
     token, state, lock = secrets.token_urlsafe(16), {"text": ""}, threading.Lock()
     home, recap = "/" if serve else "/" + token, {"html": None, "songs": []}
+    seen = [time.time()]
     def log(s): state["text"] = s; print(s, flush=True)
 
     class Page(BaseHTTPRequestHandler):
@@ -62,12 +77,13 @@ def run(make, Problem, year, show, serve=None):
         def do_POST(self):
             if not self.local(): return self.send_error(403)
             if not secrets.compare_digest(self.headers.get("X-Token", "").encode(), token.encode()): return self.send_error(403)
+            seen[0] = time.time()
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             if self.path == "/status": return self.reply(state)
             if self.path == "/pick" and not serve:
-                r = subprocess.run([sys.executable, "-c", PICK], capture_output=True)
-                if r.returncode: return self.reply({"error": "The folder window couldn't open here. Type or paste the path instead."})
-                p = r.stdout.decode(); return self.reply({"path": os.path.normpath(p) if p else ""})
+                p = ask_folder(); seen[0] = time.time()
+                if p is None: return self.reply({"error": "The folder window couldn't open here. Type or paste the path instead."})
+                return self.reply({"path": os.path.normpath(p) if p else ""})
             if self.path != "/make": return self.send_error(404)
             with lock:
                 try:
@@ -76,8 +92,8 @@ def run(make, Problem, year, show, serve=None):
                     SAVED.write_text(json.dumps(body["folders"]), encoding="utf-8")
                 except Problem as e: return self.reply({"error": str(e)})
                 except Exception as e:
-                    print(f"{type(e).__name__}: {e}", file=sys.stderr)
-                    return self.reply({"error": "Something went wrong while making the recap. The details are in the FL Recap window."})
+                    DATA.mkdir(parents=True, exist_ok=True); (DATA / "error.txt").write_text(traceback.format_exc(), encoding="utf-8"); print(f"{type(e).__name__}: {e}")
+                    return self.reply({"error": f"Something went wrong while making the recap. The details are in {DATA / 'error.txt'}"})
                 if serve:
                     songs = []
                     def link(m): songs.append(url2pathname(urlparse(json.loads(m[1])).path)); return f'"src": "/song/{len(songs) - 1}"'
@@ -92,5 +108,9 @@ def run(make, Problem, year, show, serve=None):
     url = f"http://127.0.0.1:{server.server_port}{home}"
     print(f"Choose your project folders here: {url}\nPress Ctrl+C to stop.", flush=True)
     if show: webbrowser.open(url)
+    def watch():   # the app has no window, so it stops by itself once the page is closed
+        while time.time() - seen[0] < QUIET or lock.locked(): time.sleep(5)
+        server.shutdown()
+    if not serve: threading.Thread(target=watch, daemon=True).start()
     try: server.serve_forever()
     except KeyboardInterrupt: pass
