@@ -1,0 +1,47 @@
+"""Every pattern and lookup table the recap uses. Change these to fit how you name things.
+Patterns are regular expressions and ignore upper and lower case."""
+
+# Sample types: name -> pattern. The first match wins, so "808 kick" is a kick.
+SAMPLE_KINDS = {
+    "Kick": r"kick|\bkik\b|\bbd\b",
+    "Snare": r"snare|\bsnr?\b",
+    "Clap": r"clap",
+    "Hi-hat": r"hi-?hat|\bhats?\b|\bhh\b",
+    "Percussion": r"perc|rim|conga|bongo|shaker|tom\b|cowbell",
+    "808": r"808|\bsub\b",
+}
+
+# Which channels carry the low end. Drums and vocals are ruled out first.
+NOT_LOW = r"kick|clap|snare|hi-?hat|hats?\b|perc|cowbell|tom\b|rim|vocals?|cymbal|crash|clave|conga|maraca|shaker"
+LOW_PARTS = {
+    "808": r"(?<![a-z0-9])808(?!\d)",
+    "bass": r"(?<![a-z])(sub|bass|basses|bassline|sub ?bass|reese)(?![a-z])",
+}
+
+# Audio FL makes by itself (bounces and recordings), which isn't counted as a sample.
+FL_MADE = r"\(consolidated\)|_\d{4}-\d\d-\d\d \d\d-\d\d-\d\d"
+
+# What FL adds to a file name when it autosaves, removed to get the project's name.
+SAVE_SUFFIX = r"(\s*\((autosaved|overwritten|backup)[^)]*\)(_\d+)?)+$"
+UNNAMED = r"^(untitled|new project|project_?\d*|)$"
+
+# Clean-up of plugin and maker names: pattern -> replacement.
+PLUGIN_NAMES = {r"\s*[(_]?x64\)?$": "", r"\s+vst3?$": ""}
+MAKER_NAMES = {r"[ ,]+(inc|llc|gmbh|ltd|audio)\.?$": ""}
+
+# Chord shapes: semitones above the root -> name.
+CHORDS = {
+    (0, 4, 7): "", (0, 3, 7): "m", (0, 3, 6): "dim", (0, 4, 8): "aug", (0, 2, 7): "sus2", (0, 5, 7): "sus4",
+    (0, 4, 7, 11): "maj7", (0, 4, 7, 10): "7", (0, 3, 7, 10): "m7", (0, 3, 7, 11): "mM7", (0, 3, 6, 10): "m7b5", (0, 3, 6, 9): "dim7",
+    (0, 2, 4, 7): "add9", (0, 2, 3, 7): "madd9", (0, 2, 4, 7, 11): "maj9", (0, 2, 3, 7, 10): "m9", (0, 2, 4, 7, 10): "9",
+}
+
+# Times of day: name -> the hour it starts. Each lasts six hours.
+TIMES_OF_DAY = {"Morning": 6, "Afternoon": 12, "Evening": 18, "Late night": 0}
+
+SESSION_GAP_MINUTES = 45   # saves closer together than this are one session
+MAX_HOURS_A_DAY = 16       # FL's project timer is ignored when it claims more than this
+TOUCHED_MINUTES = 20       # tempo only counts projects worked on this long, so FL's default 130 BPM doesn't win
+
+SKIP_FOLDERS = {"windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "appdata", "library", "node_modules", "system volume information"}
+AUDIO_TYPES = {".mp3", ".wav", ".ogg", ".flac", ".m4a"}

@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FL Recap</title>
+<style>
+*{box-sizing:border-box;margin:0}body{min-height:100vh;display:grid;align-content:center;background:#46545c;color:#f3f6f7;font:400 1.1rem/1.45 Bahnschrift,"DIN Alternate","Roboto Condensed",sans-serif;padding:32px clamp(16px,5vw,64px)}
+main{width:100%;max-width:760px;margin:auto;display:grid;gap:22px}h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1;letter-spacing:-.02em}
+.rack{background:#2b353b;border-radius:8px;padding:14px;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+input{font:inherit;color:#f3f6f7;background:#3a474e;border:1px solid #75848c;border-radius:4px;padding:10px 12px;min-width:0;width:100%}
+button{font:600 1.05rem/1 Bahnschrift,"DIN Alternate","Roboto Condensed",sans-serif;border:0;border-radius:5px;padding:14px 18px;cursor:pointer;background:#5c6b73;color:#fff}
+#go{background:#ffb648;color:#2b353b}button:disabled{opacity:.55;cursor:default}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}label.y{display:flex;gap:10px;align-items:center}#year{width:6.5em}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}#msg{min-height:3em;white-space:pre-line}
+</style></head><body><main>
+<h1>Where do you keep your FL Studio projects?</h1>
+<p>Add as many folders as you like. Folders inside them are searched too. Your projects are only read, never changed, and nothing leaves this computer.</p>
+<div class="rack" id="rows"></div>
+<div class="bar"><button id="pick">Choose folder</button><button id="type">Type a path</button></div>
+<div class="bar"><label class="y">Year <input id="year" type="number" min="2000" max="2100"></label><button id="go">Make my recap</button></div>
+<p id="msg" role="status"></p></main>
+<script>
+const S=/*SETUP*/null,$=s=>document.querySelector(s),msg=t=>$('#msg').textContent=t;
+const api=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'X-Token':S.token},body:JSON.stringify(b||{})});if(!r.ok)throw 0;return r.json()};
+function add(v){const d=document.createElement('div');d.className='row';const i=document.createElement('input');i.value=v;i.setAttribute('aria-label','Project folder');i.placeholder=S.example;
+ const x=document.createElement('button');x.textContent='Remove';x.onclick=()=>d.remove();d.append(i,x);$('#rows').append(d);return i}
+const paths=()=>[...document.querySelectorAll('#rows input')].map(i=>i.value.trim().replace(/^"|"$/g,'')).filter(Boolean);
+S.folders.forEach(add);$('#year').value=S.year;
+const gone=()=>msg('FL Recap has stopped running. Start it again.');
+$('#type').onclick=()=>add('').focus();
+$('#pick').onclick=async e=>{e.target.disabled=true;msg('Pick a folder in the window that opened. It may be behind this one.');
+ try{const r=await api('/pick');msg(r.error||'');if(r.path&&!paths().includes(r.path)){const e=[...document.querySelectorAll('#rows input')].find(i=>!i.value.trim());e?e.value=r.path:add(r.path)}}catch{gone()}$('#pick').disabled=false};
+$('#go').onclick=async()=>{const b=document.querySelectorAll('button');b.forEach(x=>x.disabled=true);let on=true;
+ (async()=>{while(on){try{const r=await api('/status');if(on)msg(r.text)}catch{}await new Promise(r=>setTimeout(r,400))}})();
+ try{const r=await api('/make',{folders:paths(),year:+$('#year').value});on=false;msg(r.error||'Your recap opened in a new tab. You can close this one.');if(!r.error)return}catch{on=false;gone()}
+ b.forEach(x=>x.disabled=false)};
+</script></body></html>

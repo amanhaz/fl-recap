@@ -1,17 +1,25 @@
 """Turns a year of parsed saves into the numbers shown in the recap."""
-import re, collections, datetime as dt
+import re, collections, statistics, datetime as dt
+import music, rules
 from pathlib import PureWindowsPath
 
-GAP = 45 * 60      # saves closer together than this belong to one session
-MAX_DAY = 16       # FL's own timer is ignored when it claims more hours a day than this
 NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
 MIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
-UNNAMED = re.compile(r"^(untitled|new project|project_?\d*|)$", re.I)
+SLOTS = list(rules.TIMES_OF_DAY.items())
+UNNAMED, FL_MADE = re.compile(rules.UNNAMED, re.I), re.compile(rules.FL_MADE, re.I)
+
+def kind(n):
+    n = n.replace("_", " ")
+    return next((k for k, rx in rules.SAMPLE_KINDS.items() if re.search(rx, n, re.I)), None)
+
+def tidy(name, table):
+    for rx, to in table.items(): name = re.sub(rx, to, name, flags=re.I)
+    return name.strip()
 
 def base(path):
     n = PureWindowsPath(path).stem if "\\" in path else path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
-    return re.sub(r"(\s*\((autosaved|overwritten|backup)[^)]*\)(_\d+)?)+$", "", n, flags=re.I).strip()
+    return re.sub(rules.SAVE_SUFFIX, "", n, flags=re.I).strip()
 
 def key_of(h):
     if sum(h) < 24: return None
@@ -24,18 +32,64 @@ def key_of(h):
 def top(counter, n=5): return [list(x) for x in sorted(counter.items(), key=lambda x: (-x[1], x[0].lower()))[:n]]
 
 def clean(name, ids):
-    if name.startswith("waves:"): name = re.sub(r"\s+(mono|stereo|mono/stereo)$", "", ids.get(name[6:], "Other Waves plugins"), flags=re.I)
-    return re.sub(r"\s*[(_]?x64\)?$", "", name).strip()
+    if name.startswith("waves:"): name = re.sub(r"\s+(mono|stereo|mono/stereo)$", "", ids.get(name[6:], "Waves plugins"), flags=re.I)
+    return tidy(name, rules.PLUGIN_NAMES)
 
-def build(saves, year, ids={}):
+def chordlist(c, major):
+    out = []
+    for s, n in top(c):
+        parts = [(int(a), q) for a, q in (x.split(":") for x in s.split())]
+        out.append([" ".join(music.roman(a, q, 0, major) for a, q in parts), n, parts])
+    return out
+
+def tempo_facts(tempo):
+    """Averaging 100 and 150 gives 125, a tempo nobody used. Report the real peaks, and how empty the average is."""
+    c = sum(tempo, collections.Counter()); tot = sum(c.values())
+    if not tot: return None
+    near = lambda b, w=3: sum(n for t, n in c.items() if abs(t - b) <= w)
+    peaks = []
+    for b in sorted(c, key=lambda b: (-near(b), -c[b])):
+        if all(abs(b - p) > 12 for p in peaks) and near(b) >= .08 * tot: peaks.append(b)
+    avg = round(sum(t * n for t, n in c.items()) / tot)
+    return dict(avg=avg, avg_share=round(near(avg) / tot * 100), peaks=[[max((t for t in c if abs(t - p) <= 3), key=lambda t: c[t]), round(near(p) / tot * 100)] for p in peaks[:3]])
+
+def items(save, ids):
+    """Everything loaded in a save, as a counted bag: plugins and samples."""
+    return collections.Counter([("gens", clean(n, ids)) for n, _ in save["gens"]] + [("fx", clean(n, ids)) for n, _ in save["fx"]]
+        + [("smp", re.split(r"[\\/]", x)[-1]) for x in save["samples"]])
+
+def template_of(first, bags):
+    """The template a project started from: the one it shares most with, if at least half of it is there."""
+    best, score = collections.Counter(), (0, 0)
+    for b in bags:
+        n = sum(b.values()); same = sum((b & first).values())
+        if n >= 3 and same >= n / 2 and (same, -n) > score: best, score = b, (same, -n)
+    return best
+
+def tempo_bands(tempos):
+    """Up to seven equal steps across the range this person works in, whether that's 70 to 95 or 120 to 180."""
+    v = sorted(t for t, n in tempos.items() for _ in range(n))
+    if not v: return []
+    lo, hi = v[int(len(v) * .05)], v[int(len(v) * .95)]
+    for w in (2, 5, 10, 15, 20, 25, 30, 40, 60, 100):
+        a = lo // w * w; n = (hi - a) // w + 1
+        if n <= 7: break
+    return [(a + i * w if i or lo == v[0] else 0, a + (i + 1) * w - 1 if i < n - 1 else 999) for i in range(n)]
+
+def build(saves, year, ids={}, templates=()):
     saves = sorted((s for s in saves if "err" not in s), key=lambda s: s["mtime"])
     if not saves: return None
     groups = collections.defaultdict(list)
-    for s in saves: groups[s["created"] or base(s["path"]).lower()].append(s)
+    stamps = {t["created"] for t in templates}     # opened a template and saved it under a new name: tell those apart by name
+    for s in saves: groups[s["created"] if s["created"] and s["created"] not in stamps else base(s["path"]).lower()].append(s)
+    bags = [items(t, ids) for t in templates]; from_template = 0
+    stock_smp = {n for t, b in zip(templates, bags) if t.get("stock") for k, n in b if k == "smp"}   # sounds FL puts in every new project
 
     C = collections.Counter
     gens, fx, samples, keys, bpms = C(), C(), C(), C(), C()
-    projects, notes, started = [], 0, 0
+    vst_i, vst_fx, fl_i, fl_fx, makers, prog, moves, bass, kinds = C(), C(), C(), C(), C(), C(), C(), C(), collections.defaultdict(C)
+    tempo, bass_other, modes, loops = [C() for _ in SLOTS], C(), C(), []
+    projects, notes, started, audio, chorded = [], 0, 0, {}, 0
     for g in groups.values():
         last = g[-1]
         born = dt.datetime(1899, 12, 30) + dt.timedelta(days=last["created"]) if last["created"] and 0 < last["created"] < 80000 else None
@@ -44,23 +98,49 @@ def build(saves, year, ids={}):
         days = {dt.date.fromtimestamp(s["mtime"]) for s in g}
         clock = [(s["spent"] or 0) * 24 for s in g]
         hours = max(clock) - (0 if new else min(clock))
-        if not 0 <= hours <= MAX_DAY * len(days): hours = 0
+        if not 0 <= hours <= rules.MAX_HOURS_A_DAY * len(days): hours = 0
         names = C(n for s in g if not UNNAMED.match(n := base(s["path"])))
         name = names.most_common(1)[0][0] if names else "untitled"
-        projects.append(dict(name=name, hours=hours, saves=len(g), days=len(days)))
+        tpl = template_of(items(g[0], ids), bags); from_template += bool(tpl)
+        added = {x for x in items(last, ids) - tpl if x[0] != "smp" or not (x[1] in stock_smp or FL_MADE.search(x[1]))}
+        projects.append(dict(name=name, hours=hours, saves=len(g), days=len(days), secs=last["secs"], channels=last["channels"],
+            synths=len(last["gens"]), new=new, notes=last["notes"]))
+        audio[len(projects) - 1] = dict(path=last["path"], mtime=last["mtime"], paths=[s["path"] for s in g], names=list(names))
+        projects[-1]["id"] = len(projects) - 1
+        both = {}
+        for src, own, stock in (("gens", vst_i, fl_i), ("fx", vst_fx, fl_fx)):
+            for n, v in {clean(n, ids): v for n, v in last[src]}.items():
+                if (src, n) not in added: continue
+                (own if v else stock)[n] += 1
+                if v and v != "?": both[tidy(v, rules.MAKER_NAMES)] = 1
+        for v in both: makers[v] += 1
+        k0 = key_of(last["keys"]); tonic = NAMES.index(k0.split()[0]) if k0 else None
+        if k0:
+            modes[k0.split()[1]] += 1
+            if last["chords"]:
+                chorded += 1; loops.append(((tonic + 3) % 12 if k0.endswith("minor") else tonic, last["chords"]))
+        for src, dst in (("b808", bass), ("bass", bass_other)):
+            for x in {" ".join(b[:4]) for b in last[src] if len(set(b)) > 1}: dst[x] += 1
+        if last["bpm"] and (max(clock) * 60 >= rules.TOUCHED_MINUTES or len({int(s["mtime"] // 600) for s in g}) >= 3):
+            per = [set() for _ in SLOTS]
+            for s in g: per[(dt.datetime.fromtimestamp(s["mtime"]).hour // 6 - 1) % 4].add((int(s["mtime"] // 600), round(s["bpm"] or last["bpm"])))
+            for i, blocks in enumerate(per):
+                if not blocks: continue
+                w = min(len(blocks), 12)   # one marathon project can't decide a whole time of day
+                b = C(x[1] for x in blocks).most_common(1)[0][0]
+                tempo[i][b] += w
+            bpms[round(last["bpm"])] += 1
         notes += last["notes"]
-        for n in {clean(x[0], ids) for x in last["gens"]}: gens[n] += 1
-        for n in {clean(x[0], ids) for x in last["fx"]}: fx[n] += 1
-        for n in {re.split(r"[\\/]", x)[-1] for x in last["samples"]}:
-            if not n.startswith("Basic 808 "): samples[n] += 1  # FL's default template
-        if last["bpm"]: bpms[round(last["bpm"])] += 1
+        for k, n in added: {"gens": gens, "fx": fx, "smp": samples}[k][n] += 1
+        for k, n in added:
+            if k == "smp" and (kd := kind(n)): kinds[kd][n] += 1
         if k := key_of(last["keys"]): keys[k] += 1
 
     # sessions from save times
     sessions, a = [], None
     for s in saves:
         t = s["mtime"]
-        if a and t - b <= GAP: b = t
+        if a and t - b <= rules.SESSION_GAP_MINUTES * 60: b = t
         else:
             if a: sessions.append((a, b))
             a = b = t
@@ -77,7 +157,33 @@ def build(saves, year, ids={}):
         if run > best: best, end = run, y
     projects.sort(key=lambda p: (-p["hours"], -p["saves"], p["name"].lower()))
     named = [p for p in projects if p["name"] != "untitled"]
-    return dict(year=year, through=ds[-1].isoformat(), hours=round(sum(p["hours"] for p in projects), 1),
+    major = modes["major"] > modes["minor"]        # write chords the way this person mostly works
+    for tonic, ch in loops:
+        home = (tonic + 9) % 12 if not major else tonic   # tonic is always the major one of the pair
+        seen, seen2 = set(), set()
+        for c in ch:
+            seq = music.loop([f"{(int(r) - home) % 12}:{music.triad(q)}" for r, q in (x.split(":") for x in c)])
+            if len(set(seq)) >= 3 and len(seq) <= 8: seen.add(" ".join(music.turn(seq)))
+            seen2 |= {" ".join(p) for p in zip(seq, seq[1:] + seq[:1]) if p[0] != p[1]}
+        for x in seen: prog[x] += 1
+        for x in seen2: moves[x] += 1
+    bands = tempo_bands(sum(tempo, C()))
+    heat = [[sum(n for b, n in t.items() if lo <= b <= hi) for lo, hi in bands] for t in tempo]
+    is808 = sum(bass.values()) >= 3 or not bass_other
+    timed = [p["hours"] for p in projects if p["hours"] * 60 >= 1]
+    laid = [p["secs"] for p in projects if p["secs"] >= 1]
+    songs = [s for s in laid if s >= 60]
+    def most(k):
+        p = max(projects, key=lambda p: p[k]); return dict(name=p["name"], n=p[k])
+    more = dict(avg_hours=round(sum(timed) / len(timed), 2) if timed else 0, mid_hours=round(statistics.median(timed), 2) if timed else 0,
+        vst_i=top(vst_i), vst_fx=top(vst_fx), fl_i=top(fl_i), fl_fx=top(fl_fx), makers=top(makers, 3),
+        kinds=[[k, *kinds[k].most_common(1)[0]] for k in rules.SAMPLE_KINDS if kinds[k]],
+        heat=heat, bands=bands, from_template=from_template, major=major, slots=[s for s, _ in SLOTS], slot_bpm=[t.most_common(1)[0][0] if t else None for t in tempo],
+        prog=chordlist(prog, major), moves=chordlist(moves, major), chord_projects=chorded, tempo=tempo_facts(tempo), bass=top(bass if is808 else bass_other), is808=is808, laid=len(laid), songs=len(songs), song_secs=round(sum(songs) / len(songs)) if songs else 0,
+        mid_secs=round(statistics.median(songs)) if songs else 0, longest_song=dict(name=(p := max(projects, key=lambda p: p["secs"]))["name"], n=round(p["secs"])),
+        most_channels=most("channels"), most_synths=most("synths"), most_notes=most("notes"),
+        quick=sum(p["days"] == 1 for p in projects), _audio=[dict(audio[p["id"]], name=p["name"]) for p in named[:40] if p["secs"] >= 15])
+    return dict(more, year=year, through=ds[-1].isoformat(), hours=round(sum(p["hours"] for p in projects), 1),
         session_hours=round(sum(b - a for a, b in sessions) / 3600, 1),
         saves=len(saves), projects=len(projects), started=started, untitled=len(projects) - len(named),
         top_projects=[dict(p, hours=round(p["hours"], 1)) for p in named[:5]],

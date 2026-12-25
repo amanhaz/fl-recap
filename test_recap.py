@@ -1,6 +1,8 @@
 import datetime as dt, os, struct, tempfile, unittest, uuid
 from scan import parse, scan
-from stats import base, build, clean, key_of
+import music
+from stats import base, build, clean, key_of, tempo_facts
+from collections import Counter
 
 def var(e, d):
     n, out = len(d), bytes([e])
@@ -34,7 +36,7 @@ class T(unittest.TestCase):
         self.put("copy/song.flp", flp(c, 2), dt.datetime(2026, 3, 2, 0, 10))
         self.put("old.flp", flp(dt.datetime(2020, 1, 1), 9), dt.datetime(2020, 1, 1))
         self.put("broken.flp", b"nope", dt.datetime(2026, 5, 1))
-        cache = os.path.join(self.d, "c.jsonl")
+        os.mkdir(os.path.join(self.d, "out")); cache = os.path.join(self.d, "out", "c.jsonl")
         saves = scan([self.d], 2026, cache, log=lambda s: None)
         self.assertEqual(len(saves), 3)
         self.assertEqual(sum("err" in s for s in saves), 1)
@@ -54,6 +56,38 @@ class T(unittest.TestCase):
         self.assertEqual(base("/a/beat (autosaved on 12-25-2026 at 6h09).flp"), "beat")
         self.assertEqual(clean("TyrellN6(x64)", {}), "TyrellN6")
         self.assertEqual(key_of([20, 0, 8, 12, 0, 10, 0, 16, 6, 0, 8, 0]), "C minor")
+    def test_music(self):
+        self.assertEqual(music.loop("a a b c d a b c d a b".split()), list("abcd"))
+        self.assertEqual(music.loop("a b c a".split()), list("abc"))
+        self.assertEqual(music.chord([57, 60, 64]), (9, "m"))
+        self.assertEqual(music.chord([64, 69, 72]), (9, "m"))
+        bar = 384
+        block = [(i * bar, bar, k) for i, ks in enumerate([(57, 60, 64), (53, 57, 60), (60, 64, 67), (55, 59, 62)] * 2) for k in ks]
+        self.assertEqual([music.roman(int(c.split(":")[0]), c.split(":")[1], 9) for c in music.chords(block, 96)], ["i", "VI", "III", "VII"])
+        arp = [(i * bar + j * 96, 90, k) for i, ks in enumerate([(57, 60, 64), (53, 57, 60)]) for j, k in enumerate(ks)]
+        self.assertEqual(music.chords(arp, 96), ["9:m", "5:"])
+        self.assertEqual(music.turn(["8:", "3:", "0:m"]), ["0:m", "8:", "3:"])
+        self.assertEqual(music.bassline([(0, 9, 36), (96, 9, 36), (192, 9, 44), (288, 9, 46)], 96), ["1", "b6", "b7"])
+        self.assertEqual([music.low_part(n) for n in ("808 - kansas", "WV_808_x", "808 Clap", "Sub Bass", "Substance", "Bass drum kick")], ["808", "808", None, "bass", None, None])
+        self.assertEqual(music.roman(7, "", 0, major=True), "V")
+    def test_tempo_ignores_empty_average(self):
+        t = tempo_facts([Counter({100: 10, 150: 10})])
+        self.assertEqual((t["avg"], t["avg_share"], sorted(p[0] for p in t["peaks"])), (125, 0, [100, 150]))
+    def test_bands_follow_the_person(self):
+        from stats import tempo_bands
+        for tempos in ({174: 20, 172: 5, 170: 3}, {70: 5, 82: 9, 95: 4}, {100: 9, 150: 12, 160: 3}, {126: 5}):
+            b = tempo_bands(Counter(tempos)); self.assertLessEqual(len(b), 7)
+            for t in tempos: self.assertEqual(sum(lo <= t <= hi for lo, hi in b), 1)
+    def test_template_contents_not_credited(self):
+        def save(name, gens, smp, created): return dict(path=f"/x/{name}.flp", mtime=dt.datetime(2026, 2, 1).timestamp(), created=created, spent=.1, gens=[[g, "Maker"] for g in gens], fx=[], samples=smp,
+            notes=0, keys=[0] * 12, bpm=120, secs=0, channels=1, chords=[], bass=[], b808=[])
+        stock = dict(save("fl", [], ["fl1.wav", "fl2.wav", "fl3.wav"], 30000), stock=True)   # FL's own sounds never count, even one left behind
+        r = build([save("z", ["Synth"], ["fl1.wav", "Pattern 1 (consolidated).wav", "mine.wav"], 46001)], 2026, {}, [stock])
+        self.assertEqual(r["samples"], [["mine.wav", 1]])
+        t = save("tpl", ["A", "B"], ["k.wav", "s.wav"], 40000)
+        r = build([save("one", ["A", "B", "Lead"], ["k.wav", "s.wav", "mine.wav"], 46000), save("two", ["A", "A", "B"], ["k.wav", "s.wav"], 40000), save("three", ["A", "B"], ["k.wav", "s.wav"], 40000)], 2026, {}, [t])
+        self.assertEqual((r["projects"], r["from_template"]), (3, 3))   # two and three share the template's own creation time
+        self.assertEqual(r["vst_i"], [["A", 1], ["Lead", 1]]); self.assertEqual(r["samples"], [["mine.wav", 1]])
     def test_empty(self): self.assertIsNone(build([], 2026))
 
 if __name__ == "__main__": unittest.main()

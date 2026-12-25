@@ -1,7 +1,8 @@
 """Finds and reads FL Studio projects saved in one year. Never writes to them."""
 import os, re, uuid, struct, json, datetime
+import music, places, rules
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-SKIP = {"windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "appdata", "library", "node_modules", ".git", "system volume information"}
+VERSION = 5  # raise when parse() changes, so old caches are read again
 
 def walk(root, lo, hi):
     out, stack = [], [root]
@@ -12,7 +13,7 @@ def walk(root, lo, hi):
                 for e in it:
                     try:
                         if e.is_dir(follow_symlinks=False):
-                            if e.name.lower() not in SKIP and e.name[0] != "." and not getattr(e, "is_junction", bool)(): stack.append(e.path)
+                            if e.name.lower() not in rules.SKIP_FOLDERS and e.name[0] != "." and not getattr(e, "is_junction", bool)(): stack.append(e.path)
                         elif e.name.lower().endswith(".flp"):
                             s = e.stat()
                             if lo <= s.st_mtime < hi: out.append((e.path, s.st_size, s.st_mtime))
@@ -37,42 +38,53 @@ def wrapped(b):
     if name and name.startswith("WaveShell"): name = "waves:" + r.get(52, "")  # every Waves plugin shares this name
     return name, r.get(56)
 
-def plugin_names(roots):
+def plugin_names():
     """Plugin id -> name, from FL Studio's own plugin database."""
     out = {}
-    for root in roots:
-        d = os.path.join(root, "Documents", "Image-Line", "FL Studio", "Presets", "Plugin database", "Installed")
-        for folder, _, files in os.walk(d):
-            for f in files:
-                if not f.lower().endswith(".nfo"): continue
-                try:
-                    with open(os.path.join(folder, f), encoding="utf-8", errors="ignore") as h: t = h.read()
-                except OSError: continue
-                ids = dict(re.findall(r"ps_file_guid_(\d+)=\{([^}]+)\}", t))
-                for i, n in re.findall(r"ps_file_name_(\d+)=(.+)", t):
-                    if i in ids: out[ids[i].upper()] = n.strip()
+    for folder, _, files in os.walk(os.path.join(places.user_data(), "Presets", "Plugin database", "Installed")):
+        for f in files:
+            if not f.lower().endswith(".nfo"): continue
+            try:
+                with open(os.path.join(folder, f), encoding="utf-8", errors="ignore") as h: t = h.read()
+            except OSError: continue
+            ids = dict(re.findall(r"ps_file_guid_(\d+)=\{([^}]+)\}", t))
+            for i, n in re.findall(r"ps_file_name_(\d+)=(.+)", t):
+                if i in ids: out[ids[i].upper()] = n.strip()
+    return out
+
+def templates():
+    """FL's templates and the person's own, so a project isn't credited with what its template loaded."""
+    out = []
+    for f in places.template_files():
+        try: s = os.stat(f)
+        except OSError: continue
+        r = parse((f, s.st_size, s.st_mtime))
+        if "err" not in r: out.append(dict(r, stock=not places.inside(f, places.user_data())))
     return out
 
 def parse(f):
     path, size, mtime = f
-    r = dict(path=path, size=size, mtime=mtime, gens=[], fx=[], samples=[], notes=0, keys=[0]*12, bpm=None, created=None, spent=None, ver=None, title=None, channels=0, patterns=0)
+    r = dict(v=VERSION, path=path, size=size, mtime=mtime, gens=[], fx=[], samples=[], notes=0, keys=[0]*12, bpm=None, created=None, spent=None, ver=None, title=None, channels=0, patterns=0, secs=0, chords=[], bass=[], b808=[])
     try:
         with open(path, "rb") as h: b = h.read()
         if b[:4] != b"FLhd": raise ValueError("not flp")
         p = 8 + struct.unpack_from("<I", b, 4)[0]
         if b[p:p+4] != b"FLdt": raise ValueError("no data")
-        p += 8; n = len(b); mode = None; cur = None; major = 0; pats = set()
+        p += 8; n = len(b); mode = None; cur = None; major = 0; pats = set(); pat = ch = None
+        ppq = struct.unpack_from("<H", b, 12)[0]; kind, cname, plays, parts = {}, {}, [], {}
         def flush():
             nonlocal cur
             if cur and cur[0]: r["gens" if cur[2] == "ch" else "fx"].append([cur[0], cur[1]])
             cur = None
         while p < n:
             e = b[p]; p += 1
-            if e < 64: p += 1; continue
+            if e < 64:
+                if e == 21 and ch is not None: kind[ch] = b[p]
+                p += 1; continue
             if e < 128:
                 v = struct.unpack_from("<H", b, p)[0]; p += 2
-                if e == 64: flush(); mode = "ch"; r["channels"] += 1
-                elif e == 65: pats.add(v)
+                if e == 64: flush(); mode = "ch"; ch = v; kind[v] = 0
+                elif e == 65: pat = v; pats.add(v)
                 elif e == 66 and not r["bpm"]: r["bpm"] = v
                 continue
             if e < 192:
@@ -89,21 +101,36 @@ def parse(f):
                 r["ver"] = d.decode("latin-1").rstrip("\0"); major = int(r["ver"].split(".")[0])
             elif e == 194: r["title"] = text(d)
             elif e == 237 and l >= 16: r["created"], r["spent"] = struct.unpack_from("<dd", d)
-            elif e == 236: flush(); mode = "mx"
+            elif e == 236: flush(); mode = "mx"; ch = None
+            elif e == 203 and ch is not None: cname[ch] = text(d)
+            elif e == 233 and l: plays.append(d)
             elif e == 201:
                 flush(); nm = text(d); cur = [nm if nm and nm != "Fruity Wrapper" else None, None, mode or "ch"]
             elif e == 213 and cur and cur[0] is None:
                 nm, vd = wrapped(d); cur[0], cur[1] = nm, vd or "?"
-            elif e == 196 and l > 2: r["samples"].append(text(d))
+            elif e == 196 and l > 2:
+                r["samples"].append(text(d))
+                if ch is not None: cname.setdefault(ch, re.split(r"[\\/]", text(d))[-1])
             elif e == 224:
-                by = {}
                 for o in range(0, l - 23, 24):
-                    by.setdefault(struct.unpack_from("<H", d, o + 6)[0], []).append(struct.unpack_from("<H", d, o + 12)[0])
-                for ks in by.values():
-                    r["notes"] += len(ks)
-                    if len({k % 12 for k in ks}) >= 3:  # leave drums out of the key guess
-                        for k in ks: r["keys"][k % 12] += 1
-        flush(); r["patterns"] = len(pats)
+                    pos, _, c, ln, k = struct.unpack_from("<IHHIH", d, o)
+                    parts.setdefault((pat, c), []).append((pos, ln, k))
+        flush(); r["patterns"] = len(pats); r["channels"] = sum(k != 5 for k in kind.values())  # 5 = automation
+        for (_, c), ns in parts.items():
+            r["notes"] += len(ns)
+            if len({k % 12 for _, _, k in ns}) >= 3:  # leave drums out of the key guess
+                for _, _, k in ns: r["keys"][k % 12] += 1
+            if x := music.chords(ns, ppq): r["chords"].append(x)
+            low = music.low_part(cname.get(c, ""))
+            if low and (x := music.bassline(ns, ppq)): r["b808" if low == "808" else "bass"].append(x)
+        ends = [0]
+        for d in plays:
+            # clips grew from 32 to 60 to 88 bytes over the years, so measure them: each has 20480 at byte 4
+            size = next((z for z in range(32, 257, 4) if len(d) % z == 0 and all(d[o + 4:o + 6] == b"\x00\x50" for o in range(0, len(d), z))), 0)
+            for o in range(0, len(d), size) if size else ():
+                pos, base, item, ln = struct.unpack_from("<IHHI", d, o)
+                if item > base or kind.get(item) != 5: ends.append(pos + ln)
+        if r["bpm"]: r["secs"] = max(ends) / ppq * 60 / r["bpm"]
         if p != n: r["err"] = f"end {p}/{n}"
     except Exception as x: r["err"] = f"{type(x).__name__}: {x}"
     return r
@@ -112,17 +139,20 @@ def scan(roots, year, cache, log=print):
     """Parsed saves from `year`. A save copied into several folders counts once."""
     lo, hi = (datetime.datetime(y, 1, 1).timestamp() for y in (year, year + 1))
     with ThreadPoolExecutor(8) as ex: files = [f for l in ex.map(lambda r: walk(r, lo, hi), roots) for f in l]
+    skip = [os.path.dirname(cache)] + [t for t in places.template_files()]
     uniq = {}
     for f in files:
+        if any(places.inside(f[0], s) for s in skip): continue
         k = (os.path.basename(f[0]).lower(), f[1], int(f[2]))
         if k not in uniq or (len(f[0]), f[0]) < (len(uniq[k][0]), uniq[k][0]): uniq[k] = f
     old = {}
     if os.path.exists(cache):
         with open(cache, encoding="utf-8") as h:
             for line in h:
-                r = json.loads(line); old[(r["path"], r["size"], r["mtime"])] = r
+                r = json.loads(line)
+                if r.get("v") == VERSION: old[(r["path"], r["size"], r["mtime"])] = r
     todo = [f for f in uniq.values() if f not in old]
-    log(f"{len(files)} saves from {year}, {len(uniq)} unique, {len(todo)} new to read")
+    log(f"Found {len(uniq)} saves from {year}. Reading {len(todo)} new ones...")
     done = [old[f] for f in uniq.values() if f in old]
     if todo:
         with ProcessPoolExecutor(min(6, os.cpu_count() or 2)) as ex: done += ex.map(parse, todo, chunksize=16)
