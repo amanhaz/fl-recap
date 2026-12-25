@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FL Recap</title>
+<style>
+:root{--slate:#46545c;--deep:#2b353b;--off:#75848c;--off2:#8c7674;--lit:#ffb648;--paper:#f3f6f7;--bg:var(--slate)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--paper);font:400 1.125rem/1.45 Bahnschrift,"DIN Alternate","Roboto Condensed",sans-serif;transition:background .25s;overflow:hidden}
+nav{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;gap:5px;padding:14px clamp(16px,5vw,64px)}
+nav button{flex:1;height:26px;border:0;background:none;padding:9px 0;cursor:pointer}
+nav button::before{content:"";display:block;height:8px;border-radius:2px;background:rgba(0,0,0,.3)}
+nav button.on::before{background:var(--lit)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:4px}
+section{position:fixed;inset:0;display:none;flex-direction:column;justify-content:center;gap:clamp(20px,4vh,40px);padding:64px clamp(16px,5vw,64px) 84px;overflow:auto}
+section.on{display:flex}
+section>*{width:100%;max-width:1100px;margin-inline:auto;flex-shrink:0}
+h1{font-weight:700;font-size:clamp(2.4rem,7.2vw,5.6rem);line-height:1;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
+p{max-width:58ch;font-size:clamp(1.05rem,1.8vw,1.35rem)}
+.txt{display:grid;gap:18px}
+footer{position:fixed;z-index:3;bottom:0;left:0;right:0;display:flex;justify-content:space-between;padding:18px clamp(16px,5vw,64px)}
+.btn{font-family:inherit;font-weight:600;font-size:1.1rem;line-height:1;color:var(--deep);background:var(--lit);border:0;border-radius:5px;padding:14px 20px;cursor:pointer;justify-self:start}
+footer .btn{background:rgba(0,0,0,.28);color:#fff}
+footer .btn[disabled]{visibility:hidden}
+/* the year as a step sequencer */
+.rack{background:var(--deep);border-radius:8px;padding:clamp(8px,1.4vw,18px);display:grid;gap:clamp(3px,.5vw,6px)}
+.ch{display:grid;grid-template-columns:clamp(30px,5vw,56px) repeat(31,1fr);gap:clamp(1px,.35vw,4px);align-items:center}
+.ch span{font-size:clamp(.75rem,1.3vw,1rem)}
+.ch i{height:clamp(15px,3.3vh,28px);border-radius:3px;background:var(--off)}
+.ch i.b{background:var(--off2)}.ch i.lit{background:var(--lit)}.ch i.none{visibility:hidden}
+.ch i.now{filter:brightness(.8)}.ch i.lit.now{background:#fff;filter:none}
+/* playlist clips */
+.clips{display:grid;gap:7px;list-style:none;padding:12px 0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.2) 0 1px,transparent 1px 12.5%)}
+.clips li{position:relative;height:clamp(40px,6.4vh,54px);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 14px;background:rgba(0,0,0,.2);border-radius:4px}
+.clips li::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:rgba(0,0,0,.34);border-top:5px solid var(--lit);border-radius:4px}
+.clips b,.clips span{position:relative}
+.clips b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.clips span{white-space:nowrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+/* velocity lane */
+.vel{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));height:min(38vh,340px);background:rgba(0,0,0,.26);border-radius:6px;padding:18px 10px 0}
+.vel div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.vel i{width:3px;height:var(--h);background:var(--lit);position:relative}
+.vel i::before{content:"";position:absolute;top:-6px;left:-5px;width:13px;height:13px;border-radius:50%;background:var(--lit)}
+.vel small{height:30px;padding-top:7px;font-size:.85rem;white-space:nowrap}
+#end{display:grid;grid-template-columns:auto 1fr;gap:clamp(20px,5vw,64px);align-items:center}
+canvas{height:min(74vh,760px);border-radius:8px;display:block}
+@media(max-width:700px){.two{grid-template-columns:1fr;gap:12px}#end{grid-template-columns:1fr}canvas{height:58vh}.vel i{width:2px}.vel i::before{left:-3.5px;width:9px;height:9px}}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
+</style></head><body>
+<nav aria-label="Slides"></nav><main></main>
+<footer><button class="btn" id="back">Back</button><button class="btn" id="next">Next</button></footer>
+<script>
+const D=/*DATA*/null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=n=>Number(n).toLocaleString('en-US'),pl=(n,w)=>`${num(n)} ${w}${n==1?'':'s'}`;
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WD=['Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays','Sundays'];
+const date=s=>{const[,m,d]=s.split('-');return`${MONTHS[m-1]} ${+d}`};
+const hr=h=>h%24==0?'midnight':h==12?'noon':h%24<12?`${h%24} AM`:`${h%24-12} PM`;
+const iso=(m,d)=>`${D.year}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+const dim=m=>new Date(D.year,m+1,0).getDate();
+const nDays=Object.keys(D.days).length,peak=D.hour.indexOf(Math.max(...D.hour)),wd=D.wday.indexOf(Math.max(...D.wday));
+const clips=(rows,label)=>{const mx=Math.max(...rows.map(r=>r[1]),1);return`<ul class="clips">${rows.map(r=>`<li style="--w:${(r[1]/mx*100).toFixed(1)}%"><b>${esc(r[0])}</b><span>${label(r[1])}</span></li>`).join('')}</ul>`};
+const inP=n=>pl(n,'project');
+const nice=s=>s.replace(/\.(wav|mp3|flac|ogg|aiff?)$/i,'');
+const rack=`<div class="rack" role="img" aria-label="${nDays} days with saved work in ${D.year}">${MON.map((m,i)=>`<div class="ch"><span>${m}</span>${Array.from({length:31},(_,d)=>`<i data-c="${i}" data-s="${d}" class="${d>=dim(i)?'none':(D.days[iso(i,d+1)]?'lit ':'')+((d>>2)&1?'b':'')}" title="${m} ${d+1}"></i>`).join('')}</div>`).join('')}</div>`;
+const S=[];const add=(bg,html)=>S.push({bg,html});
+add('#46545c',`<div class="txt"><h1>Your ${D.year} in FL Studio</h1><p>Every lit step is a day you saved a project. There are ${nDays}.</p><button class="btn" id="play">Play your year</button></div>${rack}`);
+if(D.hours>=1)add('#2f6464',`<div class="txt"><h1>${num(Math.round(D.hours))} hours with a project open</h1><p>${D.hours>=48?`That's ${(D.hours/24).toFixed(1)} full days, spread over ${nDays}. `:''}You started ${pl(D.started,'project')} and saved ${num(D.saves)} times, autosaves included.</p></div>`);
+if(D.top_projects.length){const t=D.top_projects,h=t[0].hours>0;add('#74466a',`<div class="txt"><h1>${esc(t[0].name)}</h1><p>The project you gave the most to: ${h?`${t[0].hours} hours over `:''}${pl(t[0].days,'day')}.</p></div>${clips(t.map(p=>[p.name,h?p.hours:p.saves]),n=>h?`${n} h`:pl(n,'save'))}`)}
+if(D.gens.length)add('#3c5f87',`<div class="txt"><h1>${esc(D.gens[0][0])} was your sound</h1><p>You loaded it in ${inP(D.gens[0][1])} out of ${D.projects}.</p></div>${clips(D.gens,inP)}`);
+if(D.fx.length)add('#8a4538',`<div class="txt"><h1>${esc(D.fx[0][0])} was always on</h1><p>It sat on the mixer in ${inP(D.fx[0][1])}. You used ${pl(D.n_plugins,'different plugin')} this year.</p></div>${clips(D.fx,inP)}`);
+if(D.samples.length)add('#4c683f',`<div class="txt"><h1>You kept coming back to ${esc(nice(D.samples[0][0]))}</h1><p>Out of ${pl(D.n_samples,'sample')}, these showed up in the most projects.</p></div>${clips(D.samples.map(s=>[nice(s[0]),s[1]]),inP)}`);
+{const mx=Math.max(...D.hour);add('#46507f',`<div class="txt"><h1>Your busiest hour starts at ${hr(peak)}</h1><p>You get the most done on ${WD[wd]}.</p></div><div class="vel" role="img" aria-label="Activity by hour of day">${D.hour.map((v,h)=>`<div><i style="--h:${(v/mx*82).toFixed(1)}%"></i><small>${h%6?'':hr(h)}</small></div>`).join('')}</div>`)}
+add('#7a4f2a',`<div class="txt"><h1>${pl(D.streak,'day')} in a row</h1><p>Your longest streak ended on ${date(D.streak_end)}. ${D.longest>=.5?`Your longest session was ${D.longest} hours on ${date(D.longest_day)}.`:''}</p></div>`);
+if(D.bpms.length)add('#2f6464',`<div class="txt"><h1>${D.bpms[0][0]} BPM${D.keys.length?` and ${esc(D.keys[0][0])}`:''}</h1><p>Your most common tempo${D.keys.length?' and key':''}. You put down ${pl(D.notes,'note')}.${D.keys.length?' Keys are a guess from your piano roll.':''}</p></div><div class="two">${clips(D.bpms.slice(0,4).map(b=>[b[0]+' BPM',b[1]]),inP)}${D.keys.length?clips(D.keys.slice(0,4),inP):''}</div>`);
+add('#46545c',`<div id="end"><canvas width="1080" height="1920" role="img" aria-label="Summary of your ${D.year}"></canvas><div class="txt"><h1>That's your ${D.year}</h1><p>Save the picture to share it. It shows the project and plugin names you see here.</p><button class="btn" id="save">Save picture</button></div></div>`);
+
+const $=s=>document.querySelector(s),main=$('main'),nav=$('nav');
+main.innerHTML=S.map(s=>`<section>${s.html}</section>`).join('');
+nav.innerHTML=S.map((_,i)=>`<button aria-label="Slide ${i+1}"></button>`).join('');
+let at=0;
+function go(i){at=Math.max(0,Math.min(S.length-1,i));if(at)stop();
+ [...main.children].forEach((e,k)=>e.classList.toggle('on',k==at));
+ [...nav.children].forEach((e,k)=>{e.classList.toggle('on',k<=at);k==at?e.setAttribute('aria-current','true'):e.removeAttribute('aria-current')});
+ document.body.style.setProperty('--bg',S[at].bg);$('#back').disabled=!at;$('#next').disabled=at==S.length-1}
+[...nav.children].forEach((e,i)=>e.onclick=()=>go(i));
+$('#back').onclick=()=>go(at-1);$('#next').onclick=()=>go(at+1);
+addEventListener('keydown',e=>{if(e.key=='ArrowRight')go(at+1);if(e.key=='ArrowLeft')go(at-1)});
+let tx;addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)go(at+(d<0?1:-1))});
+
+/* January to March are drums, the other months climb a pentatonic scale in your top key */
+let ac,timer,step,out;
+const KEY=D.keys.length?D.keys[0][0].split(' '):['C','minor'];
+const ROOT=48+['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(KEY[0]);
+const SC=KEY[1]=='major'?[0,2,4,7,9]:[0,3,5,7,10];
+function hit(c,t){const g=ac.createGain();g.connect(out);
+ const env=(v,d)=>{g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d)};
+ if(c==1||c==2){const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.15,ac.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;
+  const f=ac.createBiquadFilter();f.type=c==1?'bandpass':'highpass';f.frequency.value=c==1?1500:8000;n.buffer=b;n.connect(f).connect(g);env(c==1?.5:.16,c==1?.14:.05);n.start(t);return}
+ const o=ac.createOscillator();o.connect(g);
+ if(!c){o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.1);env(.8,.28)}
+ else{const k=c-3;o.type='triangle';o.frequency.value=440*2**((ROOT+12*Math.floor(k/5)+SC[k%5]-69)/12);env(.13,.3)}
+ o.start(t);o.stop(t+.35)}
+function tick(){document.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));
+ document.querySelectorAll(`.rack [data-s="${step}"]`).forEach(e=>{e.classList.add('now');if(e.classList.contains('lit'))hit(+e.dataset.c,ac.currentTime+.01)});step=(step+1)%32}
+function stop(){if(!timer)return;clearInterval(timer);timer=0;document.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));$('#play').textContent='Play your year'}
+$('#play').onclick=()=>{if(timer)return stop();
+ if(!ac){ac=new AudioContext();out=ac.createDynamicsCompressor();const v=ac.createGain();v.gain.value=.5;out.connect(v).connect(ac.destination)}
+ ac.resume();step=0;const b=Math.min(170,Math.max(90,D.bpms.length?+D.bpms[0][0]:130));tick();timer=setInterval(tick,15000/b);$('#play').textContent='Stop'};
+
+/* share picture */
+const cv=$('canvas'),x=cv.getContext('2d'),F='Bahnschrift,"DIN Alternate","Roboto Condensed",sans-serif';
+function T(s,px,X,Y,w,max,col){x.font=`${w} ${px}px ${F}`;x.fillStyle=col||'#f3f6f7';s=String(s);if(max&&x.measureText(s).width>max){while(s&&x.measureText(s+'…').width>max)s=s.slice(0,-1);s+='…'}x.fillText(s,X,Y)}
+x.fillStyle='#46545c';x.fillRect(0,0,1080,1920);
+T(`My ${D.year} in FL Studio`,92,70,170,700,940);
+x.fillStyle='#2b353b';x.beginPath();x.roundRect(70,230,940,520,14);x.fill();
+MON.forEach((m,i)=>{for(let d=0;d<dim(i);d++){x.fillStyle=D.days[iso(i,d+1)]?'#ffb648':(d>>2)&1?'#8c7674':'#75848c';x.beginPath();x.roundRect(92+d*29,252+i*40,25,35,4);x.fill()}});
+[[num(Math.round(D.hours)),'hours'],[num(D.projects),'projects'],[D.streak,'day streak']].forEach(([a,b],i)=>{T(a,100,70+i*325,890,700,300);T(b,38,70+i*325,940,400)});
+let y=1030;
+[['Top project',D.top_projects[0]&&D.top_projects[0].name],['Top instrument',D.gens[0]&&D.gens[0][0]],['Top effect',D.fx[0]&&D.fx[0][0]],['Sound',D.bpms[0]&&`${D.bpms[0][0]} BPM${D.keys[0]?', '+D.keys[0][0]:''}`],['Busiest hour',`${hr(peak)} to ${hr(peak+1)}`]].forEach(([a,b])=>{if(!b)return;
+ x.fillStyle='#2b353b';x.beginPath();x.roundRect(70,y,940,132,8);x.fill();x.fillStyle='#ffb648';x.fillRect(70,y,940,8);
+ T(a,34,98,y+55,400);T(b,54,98,y+110,600,884);y+=152});
+T('Made with FL Recap',32,70,1850,400);
+$('#save').onclick=()=>cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`fl-recap-${D.year}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)});
+const start=parseInt(location.hash.slice(1));go(start?start-1:0);
+</script></body></html>
