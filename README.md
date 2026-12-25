@@ -7,7 +7,8 @@ Your year in FL Studio, read from your own project files.
 It shows the days you made music as a step sequencer you can play, then:
 
 - total hours, and the average and typical time per project
-- top projects, VSTs, FL plugins and samples, including your top kick, snare, clap, hat and 808
+- a bar graph of your total hours each month, and your main project in each
+- your top 10 projects, VSTs, FL plugins and samples, including your top kick, snare, clap, hat and 808
 - how long your songs run, and which project had the most channels, instruments and notes
 - your tempos, compared across morning, afternoon, evening and late night
 - your keys, chord progressions and 808 patterns, which you can listen to

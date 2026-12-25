@@ -44,6 +44,7 @@ class T(unittest.TestCase):
         r = build(saves, 2026, {"56535454-3337-4D6A-3337-206D6F6E6F00": "J37 Tape Mono"})
         self.assertEqual((r["projects"], r["open_hours"], r["streak"], r["notes"]), (1, 1.8, 2, 3))
         self.assertEqual(r["top_projects"][0]["name"], "song")
+        self.assertEqual((r["months"][2]["project"], r["months"][0]["hours"]), ("song", 0)); self.assertAlmostEqual(sum(m["hours"] for m in r["months"]), r["hours"], 1)
         self.assertEqual(r["gens"], [["Sytrus", 1]])
         self.assertEqual(r["fx"], [["Fruity Limiter", 1], ["J37 Tape", 1]])
         self.assertEqual(r["samples"], [["kick.wav", 1]])
