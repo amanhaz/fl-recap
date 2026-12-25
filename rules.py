@@ -51,7 +51,8 @@ CHORDS = {
 TIMES_OF_DAY = {"Morning": 6, "Afternoon": 12, "Evening": 18, "Late night": 0}
 
 SESSION_GAP_MINUTES = 45   # saves closer together than this are one session
-MAX_HOURS_A_DAY = 16       # FL's project timer is ignored when it claims more than this
+IDLE_MINUTES = (10, 60)    # the longest gap between saves that still counts as working is measured per person, within these limits
+MAX_HOURS_A_DAY = 16       # a project timer that claims more than this for each day it was saved is ignored
 TOUCHED_MINUTES = 20       # tempo only counts projects worked on this long, so FL's default 130 BPM doesn't win
 
 SKIP_FOLDERS = {"windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "appdata", "library", "node_modules", "system volume information"}

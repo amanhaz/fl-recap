@@ -50,7 +50,7 @@ Everything stays on your computer. Your projects are only read, never changed, a
 
 ## How the numbers work
 
-- **Hours** come from the timer FL Studio keeps inside each project. It counts time the project was open, including when you were away. A project's timer is ignored if it claims more than 16 hours for each day you saved it.
+- **Hours** are time spent working, not time FL was open. A project file has no record of mouse or keyboard activity, and FL's own timer keeps running while you're away and sometimes jumps. FL autosaves while you change things, though, so the recap adds up the time between saves and stops counting when a gap gets too long. How long is too long is worked out from your own saves, between 10 and 60 minutes. FL deletes old autosaves, so for hours from before the first save that still exists, it uses the share of open time you spent working everywhere else. Treat the total as a good estimate.
 - **Days, streaks and busiest hour** come from when files were saved, including autosaves in `Backup` folders. Keeping backups makes these more accurate.
 - **Copies** of the same save in several folders count once. Versions of a song made with "Save as" count as one project.
 - **Plugins and samples** are counted once per project, from its latest save. The recap works out which template a project started from, FL's or your own, and doesn't count what the template loaded. Bounces and recordings aren't counted as samples.

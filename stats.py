@@ -7,6 +7,7 @@ NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
 MIN = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
 SLOTS = list(rules.TIMES_OF_DAY.items())
+EPOCH = dt.datetime(1899, 12, 30)   # where FL counts days from
 UNNAMED, FL_MADE = re.compile(rules.UNNAMED, re.I), re.compile(rules.FL_MADE, re.I)
 
 def kind(n):
@@ -76,12 +77,40 @@ def tempo_bands(tempos):
         if n <= 7: break
     return [(a + i * w if i or lo == v[0] else 0, a + (i + 1) * w - 1 if i < n - 1 else 999) for i in range(n)]
 
+def steps(group):
+    """(real seconds, FL timer seconds) between neighbouring saves of a project."""
+    return [(b["mtime"] - a["mtime"], ((b["spent"] or 0) - (a["spent"] or 0)) * 86400) for a, b in zip(group, group[1:])]
+
+def idle_limit(groups):
+    """How long someone can go without a save and still be working, in seconds. FL autosaves while you change things and
+    stops when you don't, so this is read from their own rhythm: gaps where FL's timer ran the whole way."""
+    lo, hi = (m * 60 for m in rules.IDLE_MINUTES)
+    gaps = sorted(w for g in groups for w, t in steps(g) if 60 < w < 3 * 3600 and .95 < t / w < 1.05)
+    return min(max(gaps[int(len(gaps) * .95)] * 1.5, lo), hi) if len(gaps) >= 20 else hi
+
+def working_share(groups, limit):
+    """How much of the time a project is open is spent working, judged from every stretch where the saves show it."""
+    seen = [times(g, False, limit) for g in groups]; opened = sum(o for _, o in seen)
+    return sum(a for a, _ in seen) / opened if opened >= 5 else 1
+
+def times(group, new, limit, share=1):
+    """(active, open) hours. Time from before the first save that still exists can't be checked, so it counts by `share`. FL's timer runs while you're away and sometimes jumps, so it never gets more than real time."""
+    first = (group[0]["spent"] or 0) * 86400 if new else 0
+    if group[0]["created"] and first: first = min(first, max(0, group[0]["mtime"] - (EPOCH + dt.timedelta(days=group[0]["created"])).timestamp()))
+    if first > rules.MAX_HOURS_A_DAY * 3600 * len({dt.date.fromtimestamp(s["mtime"]) for s in group}): first = 0   # impossible, so don't believe any of it
+    active, opened = max(min(first, limit), first * share), first
+    for w, t in steps(group):
+        if 0 <= t <= w * 1.05: active += min(t, w, limit); opened += min(t, w)
+        elif w <= limit: active += w; opened += w      # the timer jumped, or this save is from another version
+    return active / 3600, opened / 3600
+
 def build(saves, year, ids={}, templates=()):
     saves = sorted((s for s in saves if "err" not in s), key=lambda s: s["mtime"])
     if not saves: return None
     groups = collections.defaultdict(list)
     stamps = {t["created"] for t in templates}     # opened a template and saved it under a new name: tell those apart by name
     for s in saves: groups[s["created"] if s["created"] and s["created"] not in stamps else base(s["path"]).lower()].append(s)
+    limit = idle_limit(groups.values()); share = working_share(groups.values(), limit)
     bags = [items(t, ids) for t in templates]; from_template = 0
     stock_smp = {n for t, b in zip(templates, bags) if t.get("stock") for k, n in b if k == "smp"}   # sounds FL puts in every new project
 
@@ -92,18 +121,16 @@ def build(saves, year, ids={}, templates=()):
     projects, notes, started, audio, chorded = [], 0, 0, {}, 0
     for g in groups.values():
         last = g[-1]
-        born = dt.datetime(1899, 12, 30) + dt.timedelta(days=last["created"]) if last["created"] and 0 < last["created"] < 80000 else None
+        born = EPOCH + dt.timedelta(days=last["created"]) if last["created"] and 0 < last["created"] < 80000 else None
         new = born is None or born.year == year
         started += new
         days = {dt.date.fromtimestamp(s["mtime"]) for s in g}
-        clock = [(s["spent"] or 0) * 24 for s in g]
-        hours = max(clock) - (0 if new else min(clock))
-        if not 0 <= hours <= rules.MAX_HOURS_A_DAY * len(days): hours = 0
+        hours, opened = times(g, new, limit, share)
         names = C(n for s in g if not UNNAMED.match(n := base(s["path"])))
         name = names.most_common(1)[0][0] if names else "untitled"
         tpl = template_of(items(g[0], ids), bags); from_template += bool(tpl)
         added = {x for x in items(last, ids) - tpl if x[0] != "smp" or not (x[1] in stock_smp or re.search(rules.STOCK_SAMPLES, x[1], re.I) or FL_MADE.search(x[1]))}
-        projects.append(dict(name=name, hours=hours, saves=len(g), days=len(days), secs=last["secs"], channels=last["channels"],
+        projects.append(dict(name=name, hours=hours, open=opened, saves=len(g), days=len(days), secs=last["secs"], channels=last["channels"],
             synths=len(last["gens"]), new=new, notes=last["notes"]))
         audio[len(projects) - 1] = dict(path=last["path"], mtime=last["mtime"], paths=[s["path"] for s in g], names=list(names))
         projects[-1]["id"] = len(projects) - 1
@@ -121,7 +148,7 @@ def build(saves, year, ids={}, templates=()):
                 chorded += 1; loops.append(((tonic + 3) % 12 if k0.endswith("minor") else tonic, last["chords"]))
         for src, dst in (("b808", bass), ("bass", bass_other)):
             for x in {" ".join(b[:4]) for b in last[src] if len(set(b)) > 1}: dst[x] += 1
-        if last["bpm"] and (max(clock) * 60 >= rules.TOUCHED_MINUTES or len({int(s["mtime"] // 600) for s in g}) >= 3):
+        if last["bpm"] and (hours * 60 >= rules.TOUCHED_MINUTES or len({int(s["mtime"] // 600) for s in g}) >= 3):
             per = [set() for _ in SLOTS]
             for s in g: per[(dt.datetime.fromtimestamp(s["mtime"]).hour // 6 - 1) % 4].add((int(s["mtime"] // 600), round(s["bpm"] or last["bpm"])))
             for i, blocks in enumerate(per):
@@ -155,6 +182,7 @@ def build(saves, year, ids={}, templates=()):
     for x, y in zip(ds, ds[1:]):
         run = run + 1 if (y - x).days == 1 else 1
         if run > best: best, end = run, y
+    today = max(dt.date.today(), ds[-1])
     projects.sort(key=lambda p: (-p["hours"], -p["saves"], p["name"].lower()))
     named = [p for p in projects if p["name"] != "untitled"]
     major = modes["major"] > modes["minor"]        # write chords the way this person mostly works
@@ -183,7 +211,8 @@ def build(saves, year, ids={}, templates=()):
         mid_secs=round(statistics.median(songs)) if songs else 0, longest_song=dict(name=(p := max(projects, key=lambda p: p["secs"]))["name"], n=round(p["secs"])),
         most_channels=most("channels"), most_synths=most("synths"), most_notes=most("notes"),
         quick=sum(p["days"] == 1 for p in projects), _audio=[dict(audio[p["id"]], name=p["name"]) for p in named[:40] if p["secs"] >= 15])
-    return dict(more, year=year, through=ds[-1].isoformat(), hours=round(sum(p["hours"] for p in projects), 1),
+    return dict(more, year=year, through=ds[-1].isoformat(), hours=round(sum(p["hours"] for p in projects), 1), open_hours=round(sum(p["open"] for p in projects), 1), idle_minutes=round(limit / 60), working_share=round(share * 100),
+        days_so_far=((min(today, dt.date(year, 12, 31)) - dt.date(year, 1, 1)).days + 1), streak_live=(today - end).days <= 1,
         session_hours=round(sum(b - a for a, b in sessions) / 3600, 1),
         saves=len(saves), projects=len(projects), started=started, untitled=len(projects) - len(named),
         top_projects=[dict(p, hours=round(p["hours"], 1)) for p in named[:5]],

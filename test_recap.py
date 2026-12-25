@@ -42,7 +42,7 @@ class T(unittest.TestCase):
         self.assertEqual(sum("err" in s for s in saves), 1)
         self.assertEqual(len(scan([self.d], 2026, cache, log=lambda s: None)), 3)
         r = build(saves, 2026, {"56535454-3337-4D6A-3337-206D6F6E6F00": "J37 Tape Mono"})
-        self.assertEqual((r["projects"], r["hours"], r["streak"], r["notes"]), (1, 2.0, 2, 3))
+        self.assertEqual((r["projects"], r["open_hours"], r["streak"], r["notes"]), (1, 1.8, 2, 3))
         self.assertEqual(r["top_projects"][0]["name"], "song")
         self.assertEqual(r["gens"], [["Sytrus", 1]])
         self.assertEqual(r["fx"], [["Fruity Limiter", 1], ["J37 Tape", 1]])
@@ -50,7 +50,23 @@ class T(unittest.TestCase):
         self.assertEqual(r["bpms"], [["140", 1]])
     def test_bad_timer_ignored(self):
         p = self.put("x.flp", flp(dt.datetime(2026, 1, 1), 1163), dt.datetime(2026, 9, 1))
-        s = os.stat(p); self.assertEqual(build([parse((p, s.st_size, s.st_mtime))], 2026)["hours"], 0)
+        s = os.stat(p); self.assertEqual(build([parse((p, s.st_size, s.st_mtime))], 2026)["open_hours"], 0)
+    def test_active_time(self):
+        from stats import idle_limit, times
+        def g(*xs): return [dict(mtime=m * 60, spent=t / 1440, created=None) for m, t in xs]
+        steady = [g(*((i * 5, i * 5) for i in range(40)))]
+        limit = idle_limit(steady); self.assertEqual(limit, 600)                       # autosaves every 5 minutes
+        self.assertEqual(idle_limit([g(*((i * 30, i * 30) for i in range(40)))]), 2700)   # saves by hand every half hour
+        self.assertAlmostEqual(times(g((0, 0), (5, 5), (365, 365)), True, limit)[0], .25)    # left open for six hours
+        self.assertAlmostEqual(times(g((0, 0), (360, 1005), (365, 1010)), True, limit)[1], 5 / 60)   # timer jumped past real time
+    def test_unseen_time_uses_own_working_share(self):
+        from stats import times, working_share
+        half = [g for g in [[dict(mtime=m * 60, spent=m / 1440, created=None) for m in (0, 10, 20)] for _ in range(40)]]   # always working
+        self.assertAlmostEqual(working_share(half, 600), 1)
+        self.assertAlmostEqual(times([dict(mtime=0, spent=4 / 24, created=None)], True, 600, .5)[0], 2)
+    def test_streak_still_going(self):
+        now = dt.datetime.now(); p = self.put("a.flp", flp(now - dt.timedelta(hours=1), .5), now); s = os.stat(p)
+        self.assertTrue(build([parse((p, s.st_size, s.st_mtime))], now.year)["streak_live"])
     def test_names(self):
         self.assertEqual(base("C:\\a\\beat 2 (autosaved at 14h07)_2.flp"), "beat 2")
         self.assertEqual(base("/a/beat (autosaved on 12-25-2026 at 6h09).flp"), "beat")
