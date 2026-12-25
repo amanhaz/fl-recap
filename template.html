@@ -109,11 +109,12 @@ nav.innerHTML=S.map((_,i)=>`<button aria-label="Slide ${i+1}"></button>`).join('
 let at=0;
 /* background music: a new song every few slides, faded in and out */
 const AU=[$('#a0'),$('#a1')],SG=D.songs_audio||[];let live=0,cur=-1,muted=false,held=false;
-function fade(el,to){clearInterval(el._f);el._f=setInterval(()=>{const v=el.volume+(to>el.volume?.02:-.02);el.volume=Math.max(0,Math.min(1,v));if(Math.abs(el.volume-to)<.02){el.volume=to;clearInterval(el._f);if(!to)el.pause()}},20)}
+/* iPhones ignore volume changes, so the level is tracked here. Reading it back would never reach zero */
+function fade(el,to){clearInterval(el._f);el._f=setInterval(()=>{const v=el._v??0;el.volume=el._v=Math.max(0,Math.min(1,v+(to>v?.02:-.02)));if(Math.abs(el._v-to)<.02){el.volume=el._v=to;clearInterval(el._f);if(!to)el.pause()}},20)}
 function music(){if(!SG.length)return;
  if(!at||muted||held){AU.forEach(a=>fade(a,0));cur=-1}
  else{const want=S[at].song??Math.min(SG.length-1,Math.floor((at-1)*SG.length/(S.length-1)));
-  if(want!=cur){cur=want;fade(AU[live],0);live=1-live;const a=AU[live];clearInterval(a._f);a.volume=0;a.src=SG[want].src;a.onloadedmetadata=()=>{a.currentTime=a.duration*.35};/* a song that finishes loading after you've moved on must stay silent, or two play at once */
+  if(want!=cur){cur=want;fade(AU[live],0);live=1-live;const a=AU[live];clearInterval(a._f);a.volume=a._v=0;a.src=SG[want].src;a.onloadedmetadata=()=>{a.currentTime=a.duration*.35};/* a song that finishes loading after you've moved on must stay silent, or two play at once */
    a.play().then(()=>{if(a===AU[live]&&cur==want)fade(a,.6);else if(a!==AU[live]||cur<0)a.pause()}).catch(()=>{})}}
  const b=$('#song');b.classList.toggle('on',at>0);b.textContent=muted?'Turn music on':`Mute ${SG[cur<0?0:cur].name}`}
 

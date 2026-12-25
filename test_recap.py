@@ -1,4 +1,8 @@
-import datetime as dt, os, struct, tempfile, unittest, uuid
+import datetime as dt, hashlib, json, os, struct, tempfile, unittest, uuid
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+import phone
 from scan import parse, scan
 import music
 from stats import base, build, clean, key_of, tempo_facts
@@ -105,6 +109,24 @@ class T(unittest.TestCase):
         r = build([save("one", ["A", "B", "Lead"], ["k.wav", "s.wav", "mine.wav"], 46000), save("two", ["A", "A", "B"], ["k.wav", "s.wav"], 40000), save("three", ["A", "B"], ["k.wav", "s.wav"], 40000)], 2026, {}, [t])
         self.assertEqual((r["projects"], r["from_template"]), (3, 3))   # two and three share the template's own creation time
         self.assertEqual(r["vst_i"], [["A", 1], ["Lead", 1]]); self.assertEqual(r["samples"], [["mine.wav", 1]])
+    def test_qr(self):   # this exact code was checked with two separate QR readers
+        rows = phone.qr("http://192.168.1.23:54321/abcDEF123_-xyz00")
+        self.assertEqual({len(r) for r in rows} | {len(rows)}, {33})
+        self.assertEqual(hashlib.sha256("".join(rows).encode()).hexdigest()[:16], "81c5f3febf33a578")
+        with self.assertRaises(ValueError): phone.qr("x" * 79)
+    def test_phone_link_shows_only_the_recap(self):
+        song = Path(self.d, "my song.wav"); song.write_bytes(bytes(range(100)))
+        page = Path(self.d, "r.html"); page.write_text('{"src": "%s"}' % song.as_uri(), encoding="utf-8")
+        s = phone.Share(bind="127.0.0.1"); self.addCleanup(s.close); s.show(page); link = s.link("127.0.0.1")
+        def get(u, **h):
+            try:
+                with urlopen(Request(u, headers=h)) as r: return r.status, r.read()
+            except HTTPError as e: e.close(); return e.code, b""
+        code, html = get(link)
+        self.assertEqual((code, json.loads(html)["src"]), (200, f"/{s.key}/song/0"))
+        self.assertEqual(get(link + "/song/0", Range="bytes=10-19"), (206, bytes(range(10, 20))))
+        root = link[:-len(s.key)]
+        for bad in (root, root + "wrong", root + "song/0", link + "/song/1", link + "/../r.html", link + "/make"): self.assertEqual(get(bad)[0], 404, bad)
     def test_empty(self): self.assertIsNone(build([], 2026))
 
 if __name__ == "__main__": unittest.main()
