@@ -29,23 +29,17 @@ Pick your project folders, press "Make my recap", and it opens in your browser. 
 
 ## On your phone
 
-Press "View on your phone" on the first or last slide and scan the code. Keep the recap open on your computer while you watch.
+Press "View on your phone" on the first or last slide and scan the code. It works on any network. Keep the recap open on your computer while you watch.
 
-- **On the same Wi-Fi:** the code works straight away, and your recap goes directly from your computer to your phone.
-- **On any network:** press "Open over the internet" for a temporary `https` link. Use this if the Wi-Fi code won't load, which is common in hostels, offices and other shared networks.
+This makes a temporary `https` link with [Cloudflare's free tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). The first time, FL Recap downloads Cloudflare's tunnel program (20 to 60 MB) and checks that it's the real one. You don't need an account.
 
-The internet link uses [Cloudflare's free tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). The first time, FL Recap downloads Cloudflare's tunnel program (20 to 60 MB) and checks that it's the real one. You don't need an account.
-
-Neither is available in Docker or with `--folder`.
+It isn't available in Docker or with `--folder`.
 
 ## Privacy
 
-Your projects are only read, never changed. Your recap stays on your computer unless you choose to share it:
+Your projects are only read, never changed. Your recap stays on your computer unless you press "View on your phone". Then anyone with the link can open that recap and its songs, and they pass through Cloudflare's servers.
 
-- **"View on your phone"** lets anyone on your Wi-Fi with the link open that recap and its songs.
-- **"Open over the internet"** lets anyone with the link open them, and they pass through Cloudflare's servers.
-
-Links have a random key and stop working shortly after you close the recap on your computer. The code is all here if you want to check.
+The link has a random key and stops working shortly after you close the recap on your computer. The code is all here if you want to check.
 
 ## Run the code yourself
 

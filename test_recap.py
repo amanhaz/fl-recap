@@ -118,7 +118,7 @@ class T(unittest.TestCase):
     def test_phone_link_shows_only_the_recap(self):
         song = Path(self.d, "my song.wav"); song.write_bytes(bytes(range(100)))
         page = Path(self.d, "r.html"); page.write_text('{"src": "%s"}' % song.as_uri(), encoding="utf-8")
-        s = phone.Share(bind="127.0.0.1"); self.addCleanup(s.close); s.show(page); link = s.link("127.0.0.1")
+        s = phone.Share(); self.addCleanup(s.close); s.show(page); link = s.link(f"http://127.0.0.1:{s.server.server_port}")
         def get(u, **h):
             try:
                 with urlopen(Request(u, headers=h)) as r: return r.status, r.read()

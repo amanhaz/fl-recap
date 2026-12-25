@@ -1,11 +1,11 @@
-"""Shows the recap on a phone: a read-only page on your own network or through a tunnel, and the QR code that opens it."""
-import ipaddress, json, mimetypes, os, re, secrets, socket, threading
+"""Shows the recap on a phone: a read-only page for the tunnel to share, and the QR code that opens it."""
+import json, mimetypes, os, re, secrets, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 def for_web(page, prefix):
-    """The recap plays songs straight from disk. Over a network they need web addresses instead."""
+    """The recap plays songs straight from disk. On a phone they need web addresses instead."""
     songs = []
     def link(m): songs.append(url2pathname(urlparse(json.loads(m[1])).path)); return f'"src": "{prefix}{len(songs) - 1}"'
     return re.sub(r'"src": ("file:[^"]+")', link, page.read_text(encoding="utf-8")), songs
@@ -28,20 +28,9 @@ def send_song(h, path):
             except OSError: return
             left -= len(d)
 
-def addresses():
-    """This computer's addresses on local networks, the one it normally uses first."""
-    found = []
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s: s.connect(("192.0.2.1", 9)); found.append(s.getsockname()[0])   # sends nothing, only picks a route
-    except OSError: pass
-    try: found += socket.gethostbyname_ex(socket.gethostname())[2]
-    except OSError: pass
-    ok = lambda a: (i := ipaddress.ip_address(a)).is_private and not i.is_loopback and not i.is_link_local and not i.is_unspecified
-    return [a for a in dict.fromkeys(found) if ok(a)]
-
 class Share:
     """Serves one recap and its songs, and nothing else, to anyone who has the link."""
-    def __init__(self, used=lambda: None, bind="0.0.0.0"):
+    def __init__(self, used=lambda: None):
         share, self.key, self.html, self.songs = self, secrets.token_urlsafe(12), "", []
         class Page(BaseHTTPRequestHandler):
             timeout = 60
@@ -55,10 +44,10 @@ class Share:
                 body = share.html.encode()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store"); self.send_header("Referrer-Policy", "no-referrer"); self.end_headers(); self.wfile.write(body)
-        self.server = ThreadingHTTPServer((bind, 0), Page); self.server.daemon_threads = True
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Page); self.server.daemon_threads = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
     def show(self, page): self.html, self.songs = for_web(page, f"/{self.key}/song/")
-    def link(self, address): return (address if "://" in address else f"http://{address}:{self.server.server_port}") + f"/{self.key}"
+    def link(self, address): return f"{address}/{self.key}"
     def close(self): self.server.shutdown(); self.server.server_close()
 
 def qr(text):

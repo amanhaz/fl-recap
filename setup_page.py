@@ -41,7 +41,7 @@ def run(make, Problem, year, show, serve=None):
     token, state, lock = secrets.token_urlsafe(16), {"text": ""}, threading.Lock()
     base, recap = "" if serve else "/" + token, {"html": None, "songs": []}
     home = base or "/"
-    seen, made, share, net, closed = [time.time()], [], [], [], []
+    seen, made, net, closed = [time.time()], [], [], []
     def used():   # a phone keeps the app open, but not once the recap is closed on the computer
         if not closed: seen[0] = time.time()
     def log(s): state["text"] = s; print(s, flush=True)
@@ -68,26 +68,17 @@ def run(make, Problem, year, show, serve=None):
             if self.path == "/status": return self.reply(state)
             if self.path == "/bye": closed.append(1); seen[0] = time.time() - QUIET + 10; return self.reply({})   # a reload gets 10 seconds to come back
             if self.path == "/phone" and made:
-                found = phone.addresses()
-                if not found: return self.reply({"error": "Connect this computer to your Wi-Fi, then try again."})
-                with lock:
-                    try:
-                        if not share: share.append(phone.Share(used))
-                        share[0].show(made[-1])
-                    except OSError: return self.reply({"error": "Your recap couldn't be shared with your phone. Try again."})
-                return self.reply({"codes": [dict(link=u, rows=phone.qr(u)) for u in map(share[0].link, found)]})
-            if self.path == "/net" and made:
                 with lock:
                     try:
                         if not net or not net[-1][1].alive():
                             for s, _ in net: s.close()
-                            net.clear(); s = phone.Share(used, "127.0.0.1")
+                            net.clear(); s = phone.Share(used)
                             try: net.append((s, tunnel.Tunnel(s.server.server_port, DATA)))
                             except BaseException: s.close(); raise
                         s, t = net[-1]; s.show(made[-1]); u = s.link(t.address)
                     except tunnel.Trouble as e: return self.reply({"error": str(e)})
                     except OSError: return self.reply({"error": "The link couldn't be made. Try again."})
-                seen[0] = time.time(); return self.reply({"codes": [dict(link=u, rows=phone.qr(u))]})
+                seen[0] = time.time(); return self.reply({"link": u, "rows": phone.qr(u)})
             if self.path == "/pick" and not serve:
                 p = ask_folder(); seen[0] = time.time()
                 if p is None: return self.reply({"error": "The folder window couldn't open here. Type or paste the path instead."})
