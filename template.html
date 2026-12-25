@@ -2,63 +2,62 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FL Recap</title>
 <style>
-:root{--slate:#46545c;--deep:#2b353b;--off:#75848c;--off2:#8c7674;--lit:#ffb648;--paper:#f3f6f7;--bg:var(--slate)}
+:root{--ink:#000;--bar:#fff;--track:rgba(0,0,0,.09);--bg:#ffd02e;--face:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif;--edge:clamp(18px,5vw,72px)}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{background:var(--bg);color:var(--paper);font:400 1.125rem/1.45 Bahnschrift,"DIN Alternate","Roboto Condensed",sans-serif;transition:background .25s;overflow:hidden}
-nav{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;gap:5px;padding:14px clamp(16px,5vw,64px)}
-nav button{flex:1;height:26px;border:0;background:none;padding:9px 0;cursor:pointer}
-nav button::before{content:"";display:block;height:8px;border-radius:2px;background:rgba(0,0,0,.3)}
-nav button.on::before{background:var(--lit)}
-button:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:4px}
-section{position:fixed;inset:48px 0 78px;display:none;flex-direction:column;justify-content:safe center;gap:clamp(16px,3.4vh,40px);padding:8px clamp(16px,5vw,64px);overflow:auto}
-h1.long{font-size:clamp(1.9rem,4.6vw,3.6rem)}
+body{background:var(--bg);color:var(--ink);font:400 1.125rem/1.42 var(--face);overflow:hidden}
+nav{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;gap:3px;padding:12px var(--edge)}
+nav button{flex:1;height:26px;border:0;background:none;padding:10px 0;cursor:pointer}
+nav button::before{content:"";display:block;height:6px;background:rgba(0,0,0,.18)}
+nav button.on::before{background:var(--ink)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+section{position:fixed;inset:48px 0 78px;display:none;flex-direction:column;justify-content:safe center;gap:clamp(14px,3.2vh,38px);padding:6px var(--edge);overflow:auto}
 section.on{display:flex}
-section>*{width:100%;max-width:1100px;margin-inline:auto;flex-shrink:0}
-h1{font-weight:700;font-size:clamp(2.4rem,7.2vw,5.6rem);line-height:1;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
-p{max-width:58ch;font-size:clamp(1.05rem,1.8vw,1.35rem)}
-.txt{display:grid;gap:18px}
-footer{position:fixed;z-index:3;bottom:0;left:0;right:0;display:flex;justify-content:space-between;padding:18px clamp(16px,5vw,64px)}
-.btn{font-family:inherit;font-weight:600;font-size:1.1rem;line-height:1;color:var(--deep);background:var(--lit);border:0;border-radius:5px;padding:14px 20px;cursor:pointer;justify-self:start}
-footer .btn{background:rgba(0,0,0,.28);color:#fff}
+section>*{width:100%;max-width:1200px;margin-inline:auto;flex-shrink:0}
+h1{font-weight:700;font-stretch:75%;font-size:clamp(3.1rem,9.6vw,8rem);line-height:.9;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}
+h1.long{font-size:clamp(2.3rem,5.4vw,4.4rem);line-height:.94}
+p{max-width:62ch;font-size:clamp(1.05rem,1.6vw,1.3rem)}
+.txt{display:grid;gap:14px}
+footer{position:fixed;z-index:3;bottom:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:16px var(--edge)}
+.btn{font-family:inherit;font-weight:600;font-size:1.08rem;line-height:1;color:#fff;background:var(--ink);border:0;padding:15px 22px;cursor:pointer;justify-self:start}
+.btn:hover{background:#fff;color:#000}
 footer .btn[disabled]{visibility:hidden}
+#song{display:none;min-width:0;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;color:var(--ink)}#song.on{display:block}#song:hover{background:none;text-decoration:underline;text-underline-offset:4px}
 /* the year as a step sequencer */
-.rack{background:var(--deep);border-radius:8px;padding:clamp(8px,1.4vw,18px);display:grid;gap:clamp(3px,.5vw,6px)}
-.ch{display:grid;grid-template-columns:clamp(30px,5vw,56px) repeat(31,1fr);gap:clamp(1px,.35vw,4px);align-items:center}
-.ch span{font-size:clamp(.75rem,1.3vw,1rem)}
-.ch i{height:clamp(15px,3.3vh,28px);border-radius:3px;background:var(--off)}
-.ch i.b{background:var(--off2)}.ch i.lit{background:var(--lit)}.ch i.none{visibility:hidden}
-.ch i.now{filter:brightness(.8)}.ch i.lit.now{background:#fff;filter:none}
+.rack{display:grid;gap:clamp(2px,.4vw,5px)}
+.ch{display:grid;grid-template-columns:clamp(30px,4.4vw,56px) repeat(31,1fr);gap:clamp(1px,.3vw,4px);align-items:center}
+.ch span{font-size:clamp(.75rem,1.3vw,1rem);font-weight:600}
+.ch i{height:clamp(15px,3.5vh,32px);background:rgba(0,0,0,.09)}
+.ch i.b{background:rgba(0,0,0,.17)}.ch i.lit{background:var(--ink)}.ch i.none{visibility:hidden}
+.ch i.now{background:rgba(255,255,255,.55)}.ch i.lit.now{background:#fff}
 /* playlist clips */
-.clips{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;list-style:none;padding:12px 0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.2) 0 1px,transparent 1px 12.5%)}
-.clips li{position:relative;height:clamp(40px,6.4vh,54px);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 14px;background:rgba(0,0,0,.2);border-radius:4px}
-.clips li::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:rgba(0,0,0,.34);border-top:5px solid var(--lit);border-radius:4px}
-.clips.many{gap:5px;padding:6px 0}.clips.many li{height:clamp(27px,4.3vh,40px)}.clips.many li::before{border-top-width:3px}
-.clips.months li{margin-left:3.2em;overflow:visible}.clips.months em{position:absolute;left:-3.2em;font-style:normal}
+.clips{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;list-style:none;padding:0}
+.clips li{position:relative;height:clamp(42px,6.6vh,58px);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 14px;background:var(--track)}
+.clips li::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--bar)}
+.clips.many{gap:3px}.clips.many li{height:clamp(27px,4.5vh,42px)}
+.clips.months li{margin-left:3.2em}.clips.months em{position:absolute;left:-3.2em;font-style:normal;font-weight:600}
 .clips b,.clips span{position:relative}
 .clips b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .clips span{white-space:nowrap}
 .kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 24px;font-size:1rem}.kinds div{min-width:0}.kinds b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.two h2{font-size:1.15rem;font-weight:600;margin-bottom:6px}.two>*{min-width:0}
-.heat{display:grid;grid-template-columns:minmax(74px,auto) repeat(var(--n),minmax(0,1fr));gap:4px;align-items:center;font-size:clamp(.72rem,1.4vw,1rem)}
-.heat i{height:clamp(36px,7vh,58px);border-radius:4px;background:rgba(0,0,0,.26);position:relative;overflow:hidden}.heat i::before{content:"";position:absolute;inset:0;background:var(--lit);opacity:var(--o)}
-.heat span{text-align:center}.heat .r{text-align:left}
-.hear{margin-top:4px}
-#song{align-self:center;display:none;min-width:0;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#song.on{display:block}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
-.mon{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(3px,1vw,12px);height:min(42vh,400px);background:rgba(0,0,0,.26);border-radius:6px;padding:14px clamp(6px,1.4vw,16px) 0}
-.mon div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;font-size:clamp(.68rem,1.4vw,1rem)}
-.mon b{font-weight:600;white-space:nowrap;padding-bottom:4px}.mon i{width:100%;flex:0 1 var(--h);background:var(--lit);border-radius:3px 3px 0 0;min-height:2px}.mon span{padding:7px 0 9px;flex:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}.two h2{font-size:1.15rem;font-weight:600;margin-bottom:6px}.two>*{min-width:0}
+.heat{display:grid;grid-template-columns:minmax(74px,auto) repeat(var(--n),minmax(0,1fr));gap:3px;align-items:center;font-size:clamp(.72rem,1.4vw,1rem)}
+.heat i{height:clamp(38px,8vh,70px);background:var(--track);position:relative}.heat i::before{content:"";position:absolute;inset:0;background:var(--ink);opacity:var(--o)}
+.heat span{text-align:center}.heat .r{text-align:left;font-weight:600}
+/* hours per month */
+.mon{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(3px,.6vw,8px);height:min(40vh,440px)}
+.mon div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;font-size:clamp(.68rem,1.4vw,1.05rem)}
+.mon b{font-weight:600;white-space:nowrap;padding-bottom:5px}.mon i{width:100%;flex:0 1 var(--h);background:var(--ink);min-height:2px}.mon span{padding:8px 0 0;flex:none}
+.mon .top i{background:#fff}
 /* velocity lane */
-.vel{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));height:min(38vh,340px);background:rgba(0,0,0,.26);border-radius:6px;padding:18px 10px 0}
-.vel div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
-.vel i{width:3px;height:var(--h);background:var(--lit);position:relative}
-.vel i::before{content:"";position:absolute;top:-6px;left:-5px;width:13px;height:13px;border-radius:50%;background:var(--lit)}
-.vel small{height:30px;padding-top:7px;font-size:.85rem;white-space:nowrap}
-#end{display:grid;grid-template-columns:auto 1fr;gap:clamp(20px,5vw,64px);align-items:center}
-canvas{height:min(74vh,760px);border-radius:8px;display:block}
-@media(max-width:700px){.two .clips{padding:4px 0}.kinds{grid-template-columns:1fr 1fr 1fr;font-size:.85rem;gap:8px 12px}.two{grid-template-columns:1fr;gap:12px}#end{grid-template-columns:1fr}canvas{height:58vh}.vel i{width:2px}.vel i::before{left:-3.5px;width:9px;height:9px}}
-@media(prefers-reduced-motion:reduce){body{transition:none}}
+.vel{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:clamp(2px,.4vw,5px);height:min(42vh,400px)}
+.vel div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}
+.vel i{width:100%;height:var(--h);min-height:2px;background:var(--ink)}
+.vel .top i{background:#fff}
+.vel small{height:30px;padding-top:8px;font-size:.9rem;white-space:nowrap}.vel div:first-child{align-items:flex-start}
+#end{display:grid;grid-template-columns:auto 1fr;gap:clamp(20px,5vw,72px);align-items:center}
+canvas{height:min(76vh,800px);display:block}
+@media(max-width:700px){.kinds{grid-template-columns:1fr 1fr 1fr;font-size:.85rem;gap:8px 12px}.two{grid-template-columns:1fr;gap:12px}#end{grid-template-columns:1fr}canvas{height:54vh}.btn{padding:14px 16px}}
 </style></head><body>
 <nav aria-label="Slides"></nav><main></main>
 <footer><button class="btn" id="back">Back</button><button class="btn" id="song"></button><button class="btn" id="next">Next</button></footer><audio id="a0" loop></audio><audio id="a1" loop></audio>
@@ -79,29 +78,29 @@ const inP=n=>pl(n,'project');
 const nice=s=>s.replace(/\.(wav|mp3|flac|ogg|aiff?)$/i,'');
 const rack=`<div class="rack" role="img" aria-label="${nDays} days with saved work in ${D.year}">${MON.map((m,i)=>`<div class="ch"><span>${m}</span>${Array.from({length:31},(_,d)=>`<i data-c="${i}" data-s="${d}" class="${d>=dim(i)?'none':(D.days[iso(i,d+1)]?'lit ':'')+((d>>2)&1?'b':'')}" title="${m} ${d+1}"></i>`).join('')}</div>`).join('')}</div>`;
 const S=[];const add=(bg,html)=>S.push({bg,html});
-add('#46545c',`<div class="txt"><h1>Your ${D.year} in FL Studio</h1><p>Every lit step is a day you saved a project. There are ${nDays}.</p><button class="btn" id="play">Play your year</button></div>${rack}`);
+add('#ffd02e',`<div class="txt"><h1>Your ${D.year} in FL Studio</h1><p>Every lit step is a day you saved a project. There are ${nDays}.</p><button class="btn" id="play">Play your year</button></div>${rack}`);
 const hm=h=>{const m=Math.round(h*60);return m<60?pl(m,'minute'):`${Math.floor(m/60)} h ${m%60} min`},ms=s=>`${Math.floor(s/60)}:${String(Math.round(s)%60).padStart(2,'0')}`;
 const col=(h,rows,l=inP)=>rows.length?`<div><h2>${h}</h2>${clips(rows,l)}</div>`:'';
 const bn=([a,b])=>!a?`under ${b+1}`:b>=999?`${a}+`:`${a}–${b}`;
-if(D.hours>=1)add('#2f6464',`<div class="txt"><h1>${num(Math.round(D.hours))} hours of making music</h1><p>You worked on ${nDays} of ${D.days_so_far<365?`the year's ${D.days_so_far} days so far`:`the year's ${D.days_so_far} days`}, about ${hm(D.hours/nDays)} each time. You started ${pl(D.started,'project')}.</p><p>${D.open_hours>D.hours*1.15?`FL Studio had projects open for ${num(Math.round(D.open_hours))} hours, but this leaves out the time you were away: gaps of more than ${pl(D.idle_minutes,'minute')} without a save. Where old autosaves are gone, it's an estimate.`:`Gaps of more than ${pl(D.idle_minutes,'minute')} without a save don't count.`}</p><p>The average project got ${hm(D.avg_hours)}.${D.avg_hours>D.mid_hours*1.3?` A few big ones pull that up: half of them got less than ${hm(D.mid_hours)}.`:''} You worked on ${pl(D.quick,'project')} for one day only.</p></div>`);
+if(D.hours>=1)add('#56d6a4',`<div class="txt"><h1>${num(Math.round(D.hours))} hours of making music</h1><p>You worked on ${nDays} of ${D.days_so_far<365?`the year's ${D.days_so_far} days so far`:`the year's ${D.days_so_far} days`}, about ${hm(D.hours/nDays)} each time. You started ${pl(D.started,'project')}.</p><p>${D.open_hours>D.hours*1.15?`FL Studio had projects open for ${num(Math.round(D.open_hours))} hours, but this leaves out the time you were away: gaps of more than ${pl(D.idle_minutes,'minute')} without a save. Where old autosaves are gone, it's an estimate.`:`Gaps of more than ${pl(D.idle_minutes,'minute')} without a save don't count.`}</p><p>The average project got ${hm(D.avg_hours)}.${D.avg_hours>D.mid_hours*1.3?` A few big ones pull that up: half of them got less than ${hm(D.mid_hours)}.`:''} You worked on ${pl(D.quick,'project')} for one day only.</p></div>`);
 const MM=D.months,MX=Math.max(...MM.map(m=>m.hours)),MI=MM.findIndex(m=>m.hours==MX);
-if(MX>0)add('#4c683f',`<div class="txt"><h1>${MONTHS[MI]} was your biggest month</h1><p>You made music for ${hm(MX)}. Each bar is your total for that month, across all projects.</p></div><div class="mon" role="img" aria-label="Hours of making music each month">${MM.map((m,k)=>`<div><b>${Math.round(m.hours)} h</b><i style="--h:${(m.hours/MX*100).toFixed(1)}%"></i><span>${MON[k]}</span></div>`).join('')}</div>`);
-if(D.top_projects.length){const t=D.top_projects,h=t[0].hours>0;add('#74466a',`<div class="txt"><h1>${esc(t[0].name)}</h1><p>The project you gave the most to: ${h?`${t[0].hours} hours of work over `:''}${pl(t[0].days,'day')}.</p></div>${clips(t.map(p=>[p.name,h?p.hours:p.saves]),n=>h?`${n} h`:pl(n,'save'))}`);const k=(D.songs_audio||[]).findIndex(s=>s.name==t[0].name);if(k>=0)S[S.length-1].song=k}
-if(MM.some(m=>m.project))add('#46507f',`<div class="txt"><h1>Your main project each month</h1><p>The one you worked on most, and how much of that month's total it took.</p></div><ul class="clips many months">${MM.map((m,k)=>`<li style="--w:${m.hours?(m.project_hours/m.hours*100).toFixed(1):0}%"><em>${MON[k]}</em><b>${esc(m.project||'Nothing named')}</b><span>${m.project_hours} of ${m.hours} h</span></li>`).join('')}</ul>`);
-{const t=D.vst_i[0]||D.vst_fx[0];if(t)add('#3c5f87',`<div class="txt"><h1>${D.vst_i[0]?`${esc(t[0])} was your sound`:`You leaned on ${esc(t[0])}`}</h1><p>Your most used VSTs, out of ${pl(D.n_plugins,'plugin')} in total.${D.from_template?` What your templates load by themselves isn't counted.`:''}${D.makers[0]?` ${esc(D.makers[0][0])} made it into more projects than any other maker: ${D.makers[0][1]} of ${D.projects}.`:''}</p></div><div class="two">${col('Instruments',D.vst_i)}${col('Effects',D.vst_fx)}</div>`)}
-{const t=D.fl_i[0]||D.fl_fx[0];if(t)add('#8a4538',`<div class="txt"><h1>${esc(t[0])} led FL's own</h1><p>The plugins that come with FL Studio still did plenty of the work.</p></div><div class="two">${col('Instruments',D.fl_i)}${col('Effects',D.fl_fx)}</div>`)}
-if(D.samples.length)add('#4c683f',`<div class="txt"><h1>You kept coming back to ${esc(nice(D.samples[0][0]))}</h1><p>Out of ${pl(D.n_samples,'sample')}, these showed up in the most projects.${D.from_template?" Samples from your templates don't count.":''}</p></div>${clips(D.samples.map(s=>[nice(s[0]),s[1]]),inP)}<div class="kinds">${D.kinds.map(k=>`<div>Top ${k[0]=='808'?k[0]:k[0].toLowerCase()}<b title="${esc(k[1])}">${esc(nice(k[1]))}</b></div>`).join('')}</div>`);
-if(D.songs)add('#46507f',`<div class="txt"><h1>Your songs run ${ms(D.song_secs)}</h1><p>That's the average of the ${D.songs} projects at least a minute long. The middle one is ${ms(D.mid_secs)}.</p><p>${pl(D.laid-D.songs,'more').replace(/s$/,'')} stayed under a minute, and ${D.projects-D.laid} never got anything in the playlist.</p></div>`);
-add('#7a4f2a',`<div class="txt"><h1>${esc(D.most_channels.name)} had ${pl(D.most_channels.n,'channel')}</h1><p>Your most crowded channel rack of the year, and a few other records.</p></div>${`<ul class="clips">${[['Most channels',D.most_channels,num],['Most instruments loaded',D.most_synths,num],['Most notes',D.most_notes,num],['Longest',D.longest_song,ms]].filter(r=>r[1].n>0).map(([l,o,f])=>`<li style="--w:100%"><b>${esc(o.name)}</b><span>${l}: ${f(o.n)}</span></li>`).join('')}</ul>`}`);
-{const mx=Math.max(...D.hour);add('#46507f',`<div class="txt"><h1>Your busiest hour starts at ${hr(peak)}</h1><p>You get the most done on ${WD[wd]}.</p></div><div class="vel" role="img" aria-label="Activity by hour of day">${D.hour.map((v,h)=>`<div><i style="--h:${(v/mx*82).toFixed(1)}%"></i><small>${h%6?'':hr(h)}</small></div>`).join('')}</div>`)}
+if(MX>0)add('#b7df58',`<div class="txt"><h1>${MONTHS[MI]} was your biggest month</h1><p>You made music for ${hm(MX)}. Each bar is your total for that month, across all projects.</p></div><div class="mon" role="img" aria-label="Hours of making music each month">${MM.map((m,k)=>`<div${k==MI?' class="top"':''}><b>${Math.round(m.hours)} h</b><i style="--h:${(m.hours/MX*100).toFixed(1)}%"></i><span>${MON[k]}</span></div>`).join('')}</div>`);
+if(D.top_projects.length){const t=D.top_projects,h=t[0].hours>0;add('#ff8fbd',`<div class="txt"><h1>${esc(t[0].name)}</h1><p>The project you gave the most to: ${h?`${t[0].hours} hours of work over `:''}${pl(t[0].days,'day')}.</p></div>${clips(t.map(p=>[p.name,h?p.hours:p.saves]),n=>h?`${n} h`:pl(n,'save'))}`);const k=(D.songs_audio||[]).findIndex(s=>s.name==t[0].name);if(k>=0)S[S.length-1].song=k}
+if(MM.some(m=>m.project))add('#b7a3ff',`<div class="txt"><h1>Your main project each month</h1><p>The one you worked on most, and how much of that month's total it took.</p></div><ul class="clips many months">${MM.map((m,k)=>`<li style="--w:${m.hours?(m.project_hours/m.hours*100).toFixed(1):0}%"><em>${MON[k]}</em><b>${esc(m.project||'Nothing named')}</b><span>${m.project_hours} of ${m.hours} h</span></li>`).join('')}</ul>`);
+{const t=D.vst_i[0]||D.vst_fx[0];if(t)add('#6db4ff',`<div class="txt"><h1>${D.vst_i[0]?`${esc(t[0])} was your sound`:`You leaned on ${esc(t[0])}`}</h1><p>Your most used VSTs, out of ${pl(D.n_plugins,'plugin')} in total.${D.from_template?` What your templates load by themselves isn't counted.`:''}${D.makers[0]?` ${esc(D.makers[0][0])} made it into more projects than any other maker: ${D.makers[0][1]} of ${D.projects}.`:''}</p></div><div class="two">${col('Instruments',D.vst_i)}${col('Effects',D.vst_fx)}</div>`)}
+{const t=D.fl_i[0]||D.fl_fx[0];if(t)add('#ff8347',`<div class="txt"><h1>${esc(t[0])} led FL's own</h1><p>The plugins that come with FL Studio still did plenty of the work.</p></div><div class="two">${col('Instruments',D.fl_i)}${col('Effects',D.fl_fx)}</div>`)}
+if(D.samples.length)add('#b7df58',`<div class="txt"><h1>You kept coming back to ${esc(nice(D.samples[0][0]))}</h1><p>Out of ${pl(D.n_samples,'sample')}, these showed up in the most projects.${D.from_template?" Samples from your templates don't count.":''}</p></div>${clips(D.samples.map(s=>[nice(s[0]),s[1]]),inP)}<div class="kinds">${D.kinds.map(k=>`<div>Top ${k[0]=='808'?k[0]:k[0].toLowerCase()}<b title="${esc(k[1])}">${esc(nice(k[1]))}</b></div>`).join('')}</div>`);
+if(D.songs)add('#b7a3ff',`<div class="txt"><h1>Your songs run ${ms(D.song_secs)}</h1><p>That's the average of the ${D.songs} projects at least a minute long. The middle one is ${ms(D.mid_secs)}.</p><p>${pl(D.laid-D.songs,'more').replace(/s$/,'')} stayed under a minute, and ${D.projects-D.laid} never got anything in the playlist.</p></div>`);
+add('#d5dce8',`<div class="txt"><h1>${esc(D.most_channels.name)} had ${pl(D.most_channels.n,'channel')}</h1><p>Your most crowded channel rack of the year, and a few other records.</p></div>${`<ul class="clips">${[['Most channels',D.most_channels,num],['Most instruments loaded',D.most_synths,num],['Most notes',D.most_notes,num],['Longest',D.longest_song,ms]].filter(r=>r[1].n>0).map(([l,o,f])=>`<li style="--w:100%"><b>${esc(o.name)}</b><span>${l}: ${f(o.n)}</span></li>`).join('')}</ul>`}`);
+{const mx=Math.max(...D.hour);add('#b7a3ff',`<div class="txt"><h1>Your busiest hour starts at ${hr(peak)}</h1><p>You get the most done on ${WD[wd]}.</p></div><div class="vel" role="img" aria-label="Activity by hour of day">${D.hour.map((v,h)=>`<div${h==peak?' class="top"':''}><i style="--h:${(v/mx*88).toFixed(1)}%"></i><small>${h%6?'':hr(h)}</small></div>`).join('')}</div>`)}
 if(D.tempo){const t=D.tempo,p=t.peaks,far=p.length>1&&t.avg_share<Math.min(p[0][1],15);
- add('#2f6464',`<div class="txt"><h1>${p.length?`You live at ${p.slice(0,2).map(x=>x[0]).join(' and ')} BPM`:'You have no home tempo'}</h1><p>${far?`Your average is ${t.avg} BPM, but only ${t.avg_share}% of your work was anywhere near it. `:''}Each row shows how that part of the day splits across tempos. Projects you barely touched are left out, so FL's default 130 doesn't count.</p></div>
+ add('#56d6a4',`<div class="txt"><h1>${p.length?`You live at ${p.slice(0,2).map(x=>x[0]).join(' and ')} BPM`:'You have no home tempo'}</h1><p>${far?`Your average is ${t.avg} BPM, but only ${t.avg_share}% of your work was anywhere near it. `:''}Each row shows how that part of the day splits across tempos. Projects you barely touched are left out, so FL's default 130 doesn't count.</p></div>
  <div class="heat" style="--n:${D.bands.length}"><span></span>${D.bands.map(b=>`<span>${bn(b)}</span>`).join('')}${D.heat.map((r,i)=>{const s=r.reduce((a,b)=>a+b,0),m=Math.max(...D.heat.map(q=>Math.max(...q)/(q.reduce((a,b)=>a+b,0)||1)));return`<span class="r">${D.slots[i]}</span>${r.map((v,j)=>`<i style="--o:${s?(v/s/m).toFixed(2):0}" title="${D.slots[i]}, ${bn(D.bands[j])} BPM: ${s?Math.round(v/s*100):0}%"></i>`).join('')}`}).join('')}</div>`)}
-if(D.keys.length)add('#74466a',`<div class="txt"><h1>${esc(D.keys[0][0])}, most of all</h1><p>Your most common keys, guessed from the piano roll. You put down ${pl(D.notes,'note')} this year.</p></div>${clips(D.keys,inP)}`);
-{const full=D.prog.length&&D.prog[0][1]>1,c=full?D.prog:D.moves;if(c.length)add('#3c5f87',`<div class="txt"><h1>${esc(c[0][0])}</h1><p>${full?'Your most used chord progression':'You never repeated a full progression. This is the chord change you made most'}. Written ${D.major?'in major':'as if in minor'}, from ${pl(D.chord_projects,'project')} with chords in the piano roll.</p><button class="btn hear" data-h="c">Hear it</button></div>${clips(c,inP)}`);if(c.length)S[S.length-1].chords=c[0][2]}
-if(D.bass.length)add('#8a4538',`<div class="txt"><h1>Your ${D.is808?'808s':'basslines'} go ${esc(D.bass[0][0])}</h1><p>Your most common ${D.is808?'808':'bass'} patterns, as scale steps counted from the first note. 1 is where it starts, b6 is a flat sixth.</p><button class="btn hear" data-h="b">Hear it</button></div>${clips(D.bass,inP)}`);
-add('#7a4f2a',`<div class="txt"><h1>${pl(D.streak,'day')} in a row</h1><p>${D.streak_live?"That's your longest streak of the year, and you're still on it.":`Your longest streak ended on ${date(D.streak_end)}.`} ${D.longest>=.5?`Your longest session was ${D.longest} hours on ${date(D.longest_day)}.`:''}</p></div>`);
-add('#46545c',`<div id="end"><canvas width="1080" height="1920" role="img" aria-label="Summary of your ${D.year}"></canvas><div class="txt"><h1>That's your ${D.year}</h1><p>Save the picture to share it. It shows the project and plugin names you see here.</p><button class="btn" id="save">Save picture</button></div></div>`);
+if(D.keys.length)add('#ff8fbd',`<div class="txt"><h1>${esc(D.keys[0][0])}, most of all</h1><p>Your most common keys, guessed from the piano roll. You put down ${pl(D.notes,'note')} this year.</p></div>${clips(D.keys,inP)}`);
+{const full=D.prog.length&&D.prog[0][1]>1,c=full?D.prog:D.moves;if(c.length)add('#6db4ff',`<div class="txt"><h1>${esc(c[0][0])}</h1><p>${full?'Your most used chord progression':'You never repeated a full progression. This is the chord change you made most'}. Written ${D.major?'in major':'as if in minor'}, from ${pl(D.chord_projects,'project')} with chords in the piano roll.</p><button class="btn hear" data-h="c">Hear it</button></div>${clips(c,inP)}`);if(c.length)S[S.length-1].chords=c[0][2]}
+if(D.bass.length)add('#ff8347',`<div class="txt"><h1>Your ${D.is808?'808s':'basslines'} go ${esc(D.bass[0][0])}</h1><p>Your most common ${D.is808?'808':'bass'} patterns, as scale steps counted from the first note. 1 is where it starts, b6 is a flat sixth.</p><button class="btn hear" data-h="b">Hear it</button></div>${clips(D.bass,inP)}`);
+add('#d5dce8',`<div class="txt"><h1>${pl(D.streak,'day')} in a row</h1><p>${D.streak_live?"That's your longest streak of the year, and you're still on it.":`Your longest streak ended on ${date(D.streak_end)}.`} ${D.longest>=.5?`Your longest session was ${D.longest} hours on ${date(D.longest_day)}.`:''}</p></div>`);
+add('#ffd02e',`<div id="end"><canvas width="1080" height="1920" role="img" aria-label="Summary of your ${D.year}"></canvas><div class="txt"><h1>That's your ${D.year}</h1><p>Save the picture to share it. It shows the project and plugin names you see here.</p><button class="btn" id="save">Save picture</button></div></div>`);
 
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav');
 main.innerHTML=S.map(s=>`<section>${s.html}</section>`).join('');
@@ -157,17 +156,15 @@ $('#play').onclick=()=>{if(timer)return stop();
 
 /* share picture */
 const cv=$('canvas'),x=cv.getContext('2d'),F='Bahnschrift,"DIN Alternate","Roboto Condensed",sans-serif';
-function T(s,px,X,Y,w,max,col){x.font=`${w} ${px}px ${F}`;x.fillStyle=col||'#f3f6f7';s=String(s);if(max&&x.measureText(s).width>max){while(s&&x.measureText(s+'…').width>max)s=s.slice(0,-1);s+='…'}x.fillText(s,X,Y)}
-x.fillStyle='#46545c';x.fillRect(0,0,1080,1920);
-T(`My ${D.year} in FL Studio`,92,70,170,700,940);
-x.fillStyle='#2b353b';x.beginPath();x.roundRect(70,230,940,520,14);x.fill();
-MON.forEach((m,i)=>{for(let d=0;d<dim(i);d++){x.fillStyle=D.days[iso(i,d+1)]?'#ffb648':(d>>2)&1?'#8c7674':'#75848c';x.beginPath();x.roundRect(92+d*29,252+i*40,25,35,4);x.fill()}});
-[[num(Math.round(D.hours)),'hours'],[num(D.projects),'projects'],[D.streak,'day streak']].forEach(([a,b],i)=>{T(a,100,70+i*325,890,700,300);T(b,38,70+i*325,940,400)});
-let y=1030;
+function T(s,px,X,Y,w,max,col){x.font=`${w} ${px}px ${F}`;x.fontStretch=w==700?'condensed':'normal';x.fillStyle=col||'#000';s=String(s);if(max&&x.measureText(s).width>max){while(s&&x.measureText(s+'…').width>max)s=s.slice(0,-1);s+='…'}x.fillText(s,X,Y)}
+x.fillStyle='#ffd02e';x.fillRect(0,0,1080,1920);
+T(`My ${D.year} in`,150,66,190,700,940);T('FL Studio',150,66,325,700,940);
+MON.forEach((m,i)=>{for(let d=0;d<dim(i);d++){x.fillStyle=D.days[iso(i,d+1)]?'#000':(d>>2)&1?'rgba(0,0,0,.17)':'rgba(0,0,0,.09)';x.fillRect(70+d*30.4,390+i*38,27,34)}});
+[[num(Math.round(D.hours)),'hours'],[num(D.projects),'projects'],[D.streak,'day streak']].forEach(([a,b],i)=>{T(a,150,66+i*325,1000,700,300);T(b,40,70+i*325,1050,400)});
+let y=1110;
 [['Top project',D.top_projects[0]&&D.top_projects[0].name],['Top instrument',(D.vst_i[0]||D.gens[0]||[])[0]],['Top effect',(D.vst_fx[0]||D.fx[0]||[])[0]],['Sound',D.tempo&&D.tempo.peaks[0]&&`${D.tempo.peaks[0][0]} BPM${D.keys[0]?', '+D.keys[0][0]:''}`],['Busiest hour',`${hr(peak)} to ${hr(peak+1)}`]].forEach(([a,b])=>{if(!b)return;
- x.fillStyle='#2b353b';x.beginPath();x.roundRect(70,y,940,132,8);x.fill();x.fillStyle='#ffb648';x.fillRect(70,y,940,8);
- T(a,34,98,y+55,400);T(b,54,98,y+110,600,884);y+=152});
-T('Made with FL Recap',32,70,1850,400);
+ x.fillStyle='#fff';x.fillRect(70,y,940,130);T(a,32,96,y+44,400);T(b,60,96,y+106,700,888);y+=138});
+T('Made with FL Recap',32,70,1860,400);
 $('#save').onclick=()=>cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`fl-recap-${D.year}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)});
 const start=parseInt(location.hash.slice(1));go(start?start-1:0);
 </script></body></html>
