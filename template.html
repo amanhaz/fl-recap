@@ -59,12 +59,12 @@ footer .btn[disabled]{visibility:hidden}
 canvas{height:min(76vh,800px);display:block}
 .acts{display:flex;flex-wrap:wrap;gap:4px}
 dialog{margin:auto;border:0;padding:24px;width:min(92vw,400px);max-height:94vh;overflow:auto;background:#fff;color:#000}dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog svg{display:block;width:100%}dialog>div{display:grid;gap:14px}dialog p{font-size:1.05rem}#link{overflow-wrap:anywhere;font-weight:600}dialog .btn:hover{background:#ffd02e}dialog [hidden]{display:none}
+dialog svg{display:block;width:100%}dialog>div{display:grid;gap:14px}dialog p{font-size:1.05rem}#link{overflow-wrap:anywhere;font-weight:600}dialog .btn:hover{background:#ffd02e}dialog [hidden]{display:none}dialog .btn:disabled{opacity:.4}
 @media(max-width:700px){.kinds{grid-template-columns:1fr 1fr 1fr;font-size:.85rem;gap:8px 12px}.two{grid-template-columns:1fr;gap:12px}#end{grid-template-columns:1fr}canvas{height:54vh}.btn{padding:14px 16px}}
 </style></head><body>
 <nav aria-label="Slides"></nav><main></main>
-<footer><button class="btn" id="back">Back</button><button class="btn" id="song"></button><button class="btn" id="next">Next</button></footer><dialog aria-label="View on your phone"><div><svg viewBox="0 0 41 41" role="img" aria-label="QR code that opens your recap" shape-rendering="crispEdges"><path/></svg>
-<p id="say"></p><p id="link"></p><div class="acts"><button class="btn" id="close">Close</button><button class="btn" id="other">Try another code</button></div></div></dialog><audio id="a0" loop></audio><audio id="a1" loop></audio>
+<footer><button class="btn" id="back">Back</button><button class="btn" id="song"></button><button class="btn" id="next">Next</button></footer><dialog aria-label="View on your phone"><div><svg viewBox="0 0 45 45" role="img" aria-label="QR code that opens your recap" shape-rendering="crispEdges"><path/></svg>
+<p id="say"></p><p id="link"></p><div class="acts"><button class="btn" id="close">Close</button><button class="btn" id="net">Open over the internet</button><button class="btn" id="other">Try another code</button></div></div></dialog><audio id="a0" loop></audio><audio id="a1" loop></audio>
 <script>
 const D=/*DATA*/null,APP=/*APP*/null;
 const PB=APP?'<button class="btn phone">View on your phone</button>':'';
@@ -177,9 +177,12 @@ if(APP){const api=(p,o)=>fetch(p,{method:'POST',headers:{'X-Token':APP},body:'{}
  here();setInterval(here,20000);addEventListener('pageshow',here);addEventListener('pagehide',()=>{api('/bye',{keepalive:true}).catch(()=>{})});
  let codes=[],k=0;const code=()=>{const c=codes[k];$('#link').textContent=c?c.link:'';$('dialog svg').style.display=c?'':'none';$('#other').hidden=codes.length<2;
   if(c)$('dialog path').setAttribute('d',c.rows.map((r,y)=>[...r].map((v,x)=>v=='1'?`M${x+4} ${y+4}h1v1h-1z`:'').join('')).join(''))};
- document.querySelectorAll('.phone').forEach(b=>b.onclick=async()=>{let say="Scan with your phone's camera, on the same Wi-Fi. Keep this page open while you watch. If your computer asks about network access, allow it.";codes=[];k=0;
-  try{const r=await api('/phone');codes=r.codes||[];say=r.error||say}catch{say='FL Recap has stopped running. Open it again.'}
-  $('#say').textContent=say;code();if(!dg.open)dg.showModal()});
+ const wifi="Scan with your phone's camera, on the same Wi-Fi. Keep this page open while you watch. If your computer asks about network access, allow it.",web="Scan with your phone's camera, on any network. Anyone with this link can see your recap until you close it here.";
+ let ask=0;const get=async(path,say)=>{const me=++ask;let got=[];try{const r=await api(path);got=r.codes||[];say=r.error||say}catch{say='FL Recap has stopped running. Open it again.'}
+  if(me!=ask)return;codes=got;k=0;$('#say').textContent=say;$('#net').disabled=false;$('#net').hidden=path=='/net'&&got.length>0;code();if(!dg.open)dg.showModal()};
+ document.querySelectorAll('.phone').forEach(b=>b.onclick=()=>{delete $('#net').dataset.sure;$('#net').textContent='Open over the internet';get('/phone',wifi)});dg.addEventListener('close',()=>ask++);
+ $('#net').onclick=()=>{if(!$('#net').dataset.sure){$('#net').dataset.sure=1;$('#net').textContent='Make the link';$('#say').textContent="This puts your recap and its songs on a public link, through Cloudflare. It works until you close your recap here.";codes=[];code();return}
+  $('#net').disabled=true;$('#say').textContent='Making your link. The first time takes longer, because it downloads a small program from Cloudflare.';get('/net',web)};
  $('#other').onclick=()=>{k=(k+1)%codes.length;code()};$('#close').onclick=()=>dg.close()}
 const start=parseInt(location.hash.slice(1));go(start?start-1:0);
 </script></body></html>

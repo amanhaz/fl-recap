@@ -2,7 +2,7 @@
 import json, os, re, time, zoneinfo, secrets, subprocess, sys, tempfile, threading, traceback, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import phone, places
+import phone, places, tunnel
 
 HERE = Path(places.assets())
 DATA = Path(places.data_folder())
@@ -41,8 +41,9 @@ def run(make, Problem, year, show, serve=None):
     token, state, lock = secrets.token_urlsafe(16), {"text": ""}, threading.Lock()
     base, recap = "" if serve else "/" + token, {"html": None, "songs": []}
     home = base or "/"
-    seen, made, share = [time.time()], [], []
-    def used(): seen[0] = max(seen[0], time.time())
+    seen, made, share, net, closed = [time.time()], [], [], [], []
+    def used():   # a phone keeps the app open, but not once the recap is closed on the computer
+        if not closed: seen[0] = time.time()
     def log(s): state["text"] = s; print(s, flush=True)
 
     class Page(BaseHTTPRequestHandler):
@@ -62,10 +63,10 @@ def run(make, Problem, year, show, serve=None):
         def do_POST(self):
             if not self.local(): return self.send_error(403)
             if not secrets.compare_digest(self.headers.get("X-Token", "").encode(), token.encode()): return self.send_error(403)
-            seen[0] = time.time()
+            closed.clear(); seen[0] = time.time()
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             if self.path == "/status": return self.reply(state)
-            if self.path == "/bye": seen[0] = time.time() - QUIET + 10; return self.reply({})   # a reload gets 10 seconds to come back
+            if self.path == "/bye": closed.append(1); seen[0] = time.time() - QUIET + 10; return self.reply({})   # a reload gets 10 seconds to come back
             if self.path == "/phone" and made:
                 found = phone.addresses()
                 if not found: return self.reply({"error": "Connect this computer to your Wi-Fi, then try again."})
@@ -75,6 +76,18 @@ def run(make, Problem, year, show, serve=None):
                         share[0].show(made[-1])
                     except OSError: return self.reply({"error": "Your recap couldn't be shared with your phone. Try again."})
                 return self.reply({"codes": [dict(link=u, rows=phone.qr(u)) for u in map(share[0].link, found)]})
+            if self.path == "/net" and made:
+                with lock:
+                    try:
+                        if not net or not net[-1][1].alive():
+                            for s, _ in net: s.close()
+                            net.clear(); s = phone.Share(used, "127.0.0.1")
+                            try: net.append((s, tunnel.Tunnel(s.server.server_port, DATA)))
+                            except BaseException: s.close(); raise
+                        s, t = net[-1]; s.show(made[-1]); u = s.link(t.address)
+                    except tunnel.Trouble as e: return self.reply({"error": str(e)})
+                    except OSError: return self.reply({"error": "The link couldn't be made. Try again."})
+                seen[0] = time.time(); return self.reply({"codes": [dict(link=u, rows=phone.qr(u))]})
             if self.path == "/pick" and not serve:
                 p = ask_folder(); seen[0] = time.time()
                 if p is None: return self.reply({"error": "The folder window couldn't open here. Type or paste the path instead."})
@@ -107,3 +120,5 @@ def run(make, Problem, year, show, serve=None):
     if not serve: threading.Thread(target=watch, daemon=True).start()
     try: server.serve_forever()
     except KeyboardInterrupt: pass
+    finally:
+        for _, t in net: t.close()

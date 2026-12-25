@@ -1,4 +1,4 @@
-"""Shows the recap on a phone: a read-only page on your own network, and the QR code that opens it."""
+"""Shows the recap on a phone: a read-only page on your own network or through a tunnel, and the QR code that opens it."""
 import ipaddress, json, mimetypes, os, re, secrets, socket, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -18,7 +18,7 @@ def send_song(h, path):
     a = int(m[1]) if m else 0; b = min(int(m[2]) if m and m[2] else size - 1, size - 1)
     if a > b: return h.send_error(416)
     h.send_response(206 if m else 200); h.send_header("Content-Type", mimetypes.guess_type(path)[0] or "audio/mpeg")
-    h.send_header("Accept-Ranges", "bytes"); h.send_header("Content-Length", str(b - a + 1))
+    h.send_header("Accept-Ranges", "bytes"); h.send_header("Cache-Control", "private"); h.send_header("Content-Length", str(b - a + 1))
     if m: h.send_header("Content-Range", f"bytes {a}-{b}/{size}")
     h.end_headers(); left = b - a + 1
     with open(path, "rb") as f:
@@ -58,28 +58,28 @@ class Share:
         self.server = ThreadingHTTPServer((bind, 0), Page); self.server.daemon_threads = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
     def show(self, page): self.html, self.songs = for_web(page, f"/{self.key}/song/")
-    def link(self, address): return f"http://{address}:{self.server.server_port}/{self.key}"
+    def link(self, address): return (address if "://" in address else f"http://{address}:{self.server.server_port}") + f"/{self.key}"
     def close(self): self.server.shutdown(); self.server.server_close()
 
 def qr(text):
-    """A QR code as rows of 0s and 1s. Always size 4 with low error correction, which fits any link made here."""
-    data, N = text.encode(), 33
-    if len(data) > 78: raise ValueError("too long for this QR code")
+    """A QR code as rows of 0s and 1s. Always size 5 with low error correction, which fits any link made here."""
+    data, N = text.encode(), 37
+    if len(data) > 106: raise ValueError("too long for this QR code")
     bits = "0100" + f"{len(data):08b}" + "".join(f"{b:08b}" for b in data) + "0000"
     words = [int(bits[i:i + 8], 2) for i in range(0, len(bits), 8)]
-    words += [(236, 17)[i % 2] for i in range(80 - len(words))]
-    # Reed-Solomon: 20 check bytes
+    words += [(236, 17)[i % 2] for i in range(108 - len(words))]
+    # Reed-Solomon: 26 check bytes
     exp = [1]
     for _ in range(254): exp.append(exp[-1] << 1 ^ (285 if exp[-1] > 127 else 0))
     log = {v: i for i, v in enumerate(exp)}
     mul = lambda a, b: exp[(log[a] + log[b]) % 255] if a and b else 0
     gen = [1]
-    for i in range(20): gen = [a ^ mul(b, exp[i]) for a, b in zip(gen + [0], [0] + gen)]
-    rest = words + [0] * 20
-    for i in range(80):
+    for i in range(26): gen = [a ^ mul(b, exp[i]) for a, b in zip(gen + [0], [0] + gen)]
+    rest = words + [0] * 26
+    for i in range(108):
         lead = rest[i]
         for j, g in enumerate(gen): rest[i + j] ^= mul(lead, g)
-    stream = "".join(f"{w:08b}" for w in words + rest[80:]) + "0" * 7
+    stream = "".join(f"{w:08b}" for w in words + rest[108:]) + "0" * 7
     # The fixed parts: three corners, the small square, the dotted lines and the format
     m = [[None] * N for _ in range(N)]
     for r0, c0 in ((0, 0), (0, N - 7), (N - 7, 0)):
@@ -87,7 +87,7 @@ def qr(text):
             for c in range(-1, 8):
                 if 0 <= r0 + r < N and 0 <= c0 + c < N: m[r0 + r][c0 + c] = int(max(abs(r - 3), abs(c - 3)) in (0, 1, 3))
     for r in range(-2, 3):
-        for c in range(-2, 3): m[26 + r][26 + c] = int(max(abs(r), abs(c)) != 1)
+        for c in range(-2, 3): m[30 + r][30 + c] = int(max(abs(r), abs(c)) != 1)
     for i in range(8, N - 8): m[6][i] = m[i][6] = 1 - i % 2
     first = [(8, c) for c in (0, 1, 2, 3, 4, 5, 7, 8)] + [(r, 8) for r in (7, 5, 4, 3, 2, 1, 0)]
     second = [(N - 1 - i, 8) for i in range(7)] + [(8, N - 8 + i) for i in range(8)]

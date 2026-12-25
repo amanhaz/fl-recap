@@ -2,11 +2,12 @@ import datetime as dt, hashlib, json, os, struct, tempfile, unittest, uuid
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-import phone
+import phone, tunnel
 from scan import parse, scan
 import music
 from stats import base, build, clean, key_of, tempo_facts
 from collections import Counter
+from unittest import mock
 
 def var(e, d):
     n, out = len(d), bytes([e])
@@ -111,9 +112,9 @@ class T(unittest.TestCase):
         self.assertEqual(r["vst_i"], [["A", 1], ["Lead", 1]]); self.assertEqual(r["samples"], [["mine.wav", 1]])
     def test_qr(self):   # this exact code was checked with two separate QR readers
         rows = phone.qr("http://192.168.1.23:54321/abcDEF123_-xyz00")
-        self.assertEqual({len(r) for r in rows} | {len(rows)}, {33})
-        self.assertEqual(hashlib.sha256("".join(rows).encode()).hexdigest()[:16], "81c5f3febf33a578")
-        with self.assertRaises(ValueError): phone.qr("x" * 79)
+        self.assertEqual({len(r) for r in rows} | {len(rows)}, {37})
+        self.assertEqual(hashlib.sha256("".join(rows).encode()).hexdigest()[:16], "51babf63f4612882")
+        with self.assertRaises(ValueError): phone.qr("x" * 107)
     def test_phone_link_shows_only_the_recap(self):
         song = Path(self.d, "my song.wav"); song.write_bytes(bytes(range(100)))
         page = Path(self.d, "r.html"); page.write_text('{"src": "%s"}' % song.as_uri(), encoding="utf-8")
@@ -127,6 +128,10 @@ class T(unittest.TestCase):
         self.assertEqual(get(link + "/song/0", Range="bytes=10-19"), (206, bytes(range(10, 20))))
         root = link[:-len(s.key)]
         for bad in (root, root + "wrong", root + "song/0", link + "/song/1", link + "/../r.html", link + "/make"): self.assertEqual(get(bad)[0], 404, bad)
+    def test_wrong_tunnel_program_never_runs(self):
+        with mock.patch.object(tunnel, "fetch", return_value=b"something else"), mock.patch.object(tunnel.platform, "machine", return_value="x86_64"), mock.patch.object(tunnel.subprocess, "Popen") as ran:
+            with self.assertRaises(tunnel.Trouble): tunnel.Tunnel(1, self.d)
+        ran.assert_not_called(); self.assertEqual(os.listdir(self.d), [])
     def test_empty(self): self.assertIsNone(build([], 2026))
 
 if __name__ == "__main__": unittest.main()
