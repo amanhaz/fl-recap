@@ -86,4 +86,6 @@ Run the tests with `python test_recap.py`. To build the app, run `pip install py
 
 </details>
 
+The recap includes the Barlow font, under the SIL Open Font License (`FONT-LICENSE.txt`).
+
 Not affiliated with Image-Line. FL Studio is their trademark.

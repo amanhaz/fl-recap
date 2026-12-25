@@ -132,6 +132,11 @@ class T(unittest.TestCase):
         with mock.patch.object(tunnel, "fetch", return_value=b"something else"), mock.patch.object(tunnel.platform, "machine", return_value="x86_64"), mock.patch.object(tunnel.subprocess, "Popen") as ran:
             with self.assertRaises(tunnel.Trouble): tunnel.Tunnel(1, self.d)
         ran.assert_not_called(); self.assertEqual(os.listdir(self.d), [])
+    def test_hours_count_projects_not_saves(self):
+        for i in range(3): self.put("one.flp" if not i else f"one_{i}.flp", flp(dt.datetime(2026, 3, 1, 9), 1, (60, 64 + i)), dt.datetime(2026, 3, 1, 21, 10 * i))
+        self.put("two.flp", flp(dt.datetime(2026, 3, 2, 9), 1), dt.datetime(2026, 3, 2, 21))
+        os.mkdir(os.path.join(self.d, "out")); d = build(scan([self.d], 2026, os.path.join(self.d, "out", "c.jsonl"), lambda *a: None), 2026)
+        self.assertEqual((d["projects"], d["at_hour"][21], sum(d["at_hour"])), (2, 2, 2))
     def test_empty(self): self.assertIsNone(build([], 2026))
 
 if __name__ == "__main__": unittest.main()

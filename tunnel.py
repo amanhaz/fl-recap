@@ -5,7 +5,7 @@ To update: change VERSION and copy the new fingerprints from https://github.com/
 """
 import atexit, hashlib, io, json, os, platform, re, subprocess, sys, tarfile, threading, time
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 VERSION = "2026.12.2"
 FILES = {
@@ -19,11 +19,11 @@ HIDE = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32"
 
 class Trouble(Exception): """Something went wrong, in words the person can read."""
 
-def fetch(url):
+def fetch(url, accept="*/*"):
     try:
-        with urlopen(url, timeout=30) as r: return r.read()
+        with urlopen(Request(url, headers={"Accept": accept}), timeout=30) as r: return r.read()
     except OSError:   # Python on a Mac can lack the certificates that curl has
-        try: return subprocess.run(["curl", "-fsSL", "--max-time", "300", url], capture_output=True, check=True, stdin=subprocess.DEVNULL, **HIDE).stdout
+        try: return subprocess.run(["curl", "-fsSL", "--max-time", "300", "-H", f"Accept: {accept}", url], capture_output=True, check=True, stdin=subprocess.DEVNULL, **HIDE).stdout
         except (OSError, subprocess.CalledProcessError): raise Trouble("Cloudflare's tunnel program couldn't be downloaded. Check your internet and try again.")
 
 def program(folder):
@@ -48,9 +48,9 @@ def settle(name, wait=20):
     network remembers that for a while. So this asks Cloudflare directly, where asking early does no harm."""
     end = time.time() + wait
     while time.time() < end:
-        try: live = "Answer" in json.loads(fetch(f"https://1.1.1.1/dns-query?name={name}&type=A&ct=application/dns-json"))
+        try: live = "Answer" in json.loads(fetch(f"https://1.1.1.1/dns-query?name={name}&type=A", "application/dns-json"))
         except (Trouble, ValueError): time.sleep(8); return   # can't ask from here, so just allow time
-        time.sleep(2 if live else 1)
+        time.sleep(4 if live else 1)   # other lookup services can be a little behind
         if live: return
 
 def tie(process):
@@ -72,14 +72,15 @@ class Tunnel:
         try: self.process = subprocess.Popen([str(exe), "tunnel", "--config", str(blank), "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **HIDE)
         except OSError: raise Trouble("Cloudflare's tunnel program couldn't start. Your antivirus may have blocked it.")
         self.job = tie(self.process); atexit.register(self.close)
-        self.address, ready = None, threading.Event()
+        self.address, self.busy, ready = None, False, threading.Event()
         def read():
             for line in self.process.stderr:
                 if not self.address and (m := re.search(rb"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com", line)): self.address = m[0].decode()
+                if b"status 429" in line or b"429 Too Many" in line: self.busy = True
                 if self.address and b"Registered tunnel connection" in line: ready.set()
             ready.set()
         threading.Thread(target=read, daemon=True).start()
-        if not ready.wait(wait) or not self.alive(): self.close(); raise Trouble("Cloudflare didn't give out a link. Your network may block it. Try again in a minute.")
+        if not ready.wait(wait) or not self.alive(): self.close(); raise Trouble("Cloudflare has given this network too many links for now. Try again in a few minutes." if self.busy else "Cloudflare didn't give out a link. Your network may block it. Try again in a minute.")
         settle(self.address[8:])
     def alive(self): return bool(self.address) and self.process.poll() is None
     def close(self):
