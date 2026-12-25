@@ -10,7 +10,7 @@ Your year in FL Studio, like the one you get for the music you listen to, but fo
 
 **Windows:** [download FL-Recap.exe](https://github.com/amanhaz/fl-recap/releases/latest/download/FL-Recap.exe) and open it.
 
-**Mac:** [download FL-Recap-Mac.zip](https://github.com/amanhaz/fl-recap/releases/latest/download/FL-Recap-Mac.zip), unzip it and open FL Recap.
+**Mac:** [download FL-Recap-Mac.zip](https://github.com/amanhaz/fl-recap/releases/latest/download/FL-Recap-Mac.zip), unzip it and open FL Recap. It needs an Apple chip (M1 or newer). On an Intel Mac, [run the code yourself](#run-the-code-yourself).
 
 Pick your project folders, press "Make my recap", and it opens in your browser. There's nothing else to install, and FL Studio doesn't need to be open.
 

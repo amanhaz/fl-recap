@@ -56,7 +56,12 @@ def main():
     a.add_argument("--serve", type=int, metavar="PORT", help="keep running as a web page on this port (used by Docker)")
     a.add_argument("--no-open", action="store_true", help="don't open the browser")
     a.add_argument("--pick", help=argparse.SUPPRESS)
+    a.add_argument("--check", metavar="FILE", help=argparse.SUPPRESS)
     a = a.parse_args()
+    if a.check:   # used when building the app: can it make a recap, and get and start the tunnel program?
+        import subprocess, tunnel
+        page = write(demo(a.year), "demo.html"); said = subprocess.run([str(tunnel.program(OUT)), "--version"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, check=True, **tunnel.HIDE).stdout
+        return Path(a.check).write_text(f"{page.stat().st_size} bytes, {said}", encoding="utf-8")
     if a.pick:
         import setup_page
         return setup_page.pick(a.pick)

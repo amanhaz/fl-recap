@@ -1,8 +1,10 @@
 # Push a tag like v1.0.0 and GitHub builds the apps and adds them to a release.
+# Run it by hand from the Actions tab to build and check them without a release.
 name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -10,8 +12,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - {os: windows-latest, file: FL-Recap.exe}
-          - {os: macos-latest, file: FL-Recap-Mac.zip}
+          - {os: windows-latest, file: FL-Recap.exe, app: dist/FL-Recap.exe}
+          - {os: macos-latest, file: FL-Recap-Mac.zip, app: dist/FL Recap.app/Contents/MacOS/FL Recap}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -20,13 +22,22 @@ jobs:
       - run: python test_recap.py
       - run: pip install pyinstaller pillow
       - run: python make_app.py
-        env: {VERSION: "${{ github.ref_name }}"}
+        env: {VERSION: "${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}"}
+      - name: Start the finished app and see that it works
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          "$APP" --check checked.txt
+          cat checked.txt
+          grep -q "cloudflared version" checked.txt
+        env: {APP: "${{ matrix.app }}"}
       - if: runner.os == 'macOS'
         run: ditto -c -k --keepParent "dist/FL Recap.app" dist/FL-Recap-Mac.zip
       - uses: actions/upload-artifact@v4
         with: {name: "${{ matrix.file }}", path: "dist/${{ matrix.file }}"}
   release:
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
