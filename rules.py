@@ -21,6 +21,17 @@ LOW_PARTS = {
 # Audio FL makes by itself (bounces and recordings), which isn't counted as a sample.
 FL_MADE = r"\(consolidated\)|_\d{4}-\d\d-\d\d \d\d-\d\d-\d\d"
 
+# The drums in FL's default project. They're in everyone's files, so they never count.
+STOCK_SAMPLES = r"^(Basic 808 (Kick|Clap|HiHat|Snare)|(Kick|Clap|Hat|Snare) Basic)\.wav$"
+
+# What FL's default projects load, for computers where that FL version isn't installed (and for Docker).
+_KIT = ["Basic 808 Kick.wav", "Basic 808 Clap.wav", "Basic 808 HiHat.wav", "Basic 808 Snare.wav"]
+DEFAULT_PROJECTS = [
+    {"samples": _KIT, "instruments": [], "effects": []},
+    {"samples": _KIT, "instruments": [], "effects": ["Fruity Limiter"]},           # "Basic with limiter", older versions
+    {"samples": _KIT, "instruments": ["FLEX"], "effects": ["Emphasizer"]},         # "Basic with limiter", FL Studio 2026
+]
+
 # What FL adds to a file name when it autosaves, removed to get the project's name.
 SAVE_SUFFIX = r"(\s*\((autosaved|overwritten|backup)[^)]*\)(_\d+)?)+$"
 UNNAMED = r"^(untitled|new project|project_?\d*|)$"

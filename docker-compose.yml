@@ -1,0 +1,21 @@
+# FL Recap in Docker.
+#   1. Copy .env.example to .env and set where your projects are
+#   2. docker compose up --build
+#   3. Open http://localhost:8080
+name: fl-recap
+
+services:
+  recap:
+    build: .
+    image: fl-recap
+    ports:
+      - "127.0.0.1:8080:8080"   # only reachable from this computer
+    volumes:
+      - ${PROJECTS:?Set PROJECTS in .env to your FL Studio projects folder}:/projects/main:ro
+      # More folders: add a line for each, like this
+      # - D:/Music/Beats:/projects/beats:ro
+      - ${FL_DATA:-./output/no-fl-data}:/fl:ro
+      - output:/app/output
+
+volumes:
+  output:

@@ -53,11 +53,12 @@ def main():
     a.add_argument("--year", type=int, default=datetime.date.today().year)
     a.add_argument("--folder", action="append", help="search this folder without asking (repeat for more)")
     a.add_argument("--demo", action="store_true", help="use made-up data")
+    a.add_argument("--serve", type=int, metavar="PORT", help="keep running as a web page on this port (used by Docker)")
     a.add_argument("--no-open", action="store_true", help="don't open the browser")
     a = a.parse_args()
     if not a.demo and not a.folder:
         import setup_page
-        return setup_page.run(make, Problem, a.year, not a.no_open)
+        return setup_page.run(make, Problem, a.year, not a.no_open and not a.serve, a.serve)
     try: page = write(demo(a.year), "demo.html") if a.demo else make(a.folder, a.year)
     except Problem as e: sys.exit(str(e))
     print(f"Your recap: {page}")

@@ -15,12 +15,14 @@ def documents(): return reg(r"Software\Microsoft\Windows\CurrentVersion\Explorer
 
 def user_data():
     """FL's own folder of presets, templates and projects. It can be moved in FL's settings."""
+    if os.environ.get("FL_RECAP_DATA"): return os.environ["FL_RECAP_DATA"]   # Docker
     for d in (reg(FL, "Shared data"), os.path.join(documents(), "Image-Line")):
         if d and os.path.isdir(d): return os.path.join(d, "FL Studio")
     return os.path.join(documents(), "Image-Line", "FL Studio")
 
 def project_folders():
     """A first guess for the setup page: where FL saves new projects, then the home folder."""
+    if os.environ.get("FL_RECAP_FOLDERS"): return os.environ["FL_RECAP_FOLDERS"].split(os.pathsep)   # Docker
     found = []
     if sys.platform == "win32":
         import winreg

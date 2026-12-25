@@ -24,11 +24,12 @@ function add(v){const d=document.createElement('div');d.className='row';const i=
 const paths=()=>[...document.querySelectorAll('#rows input')].map(i=>i.value.trim().replace(/^"|"$/g,'')).filter(Boolean);
 S.folders.forEach(add);$('#year').value=S.year;
 const gone=()=>msg('FL Recap has stopped running. Start it again.');
+if(!S.pick)$('#pick').hidden=true;
 $('#type').onclick=()=>add('').focus();
 $('#pick').onclick=async e=>{e.target.disabled=true;msg('Pick a folder in the window that opened. It may be behind this one.');
  try{const r=await api('/pick');msg(r.error||'');if(r.path&&!paths().includes(r.path)){const e=[...document.querySelectorAll('#rows input')].find(i=>!i.value.trim());e?e.value=r.path:add(r.path)}}catch{gone()}$('#pick').disabled=false};
 $('#go').onclick=async()=>{const b=document.querySelectorAll('button');b.forEach(x=>x.disabled=true);let on=true;
  (async()=>{while(on){try{const r=await api('/status');if(on)msg(r.text)}catch{}await new Promise(r=>setTimeout(r,400))}})();
- try{const r=await api('/make',{folders:paths(),year:+$('#year').value});on=false;msg(r.error||'Your recap opened in a new tab. You can close this one.');if(!r.error)return}catch{on=false;gone()}
+ try{const r=await api('/make',{folders:paths(),year:+$('#year').value,zone:Intl.DateTimeFormat().resolvedOptions().timeZone});on=false;if(r.go)return location.href=r.go;msg(r.error||'Your recap opened in a new tab. You can close this one.');if(!r.error)return}catch{on=false;gone()}
  b.forEach(x=>x.disabled=false)};
 </script></body></html>

@@ -34,6 +34,16 @@ You can also skip the page:
 
 It only reads the project files. FL Studio doesn't have to be open or even installed, and missing plugins don't matter. Files it can't read are skipped.
 
+## Docker
+
+If you'd rather not install Python:
+
+1. Copy `.env.example` to `.env` and set `PROJECTS` to your projects folder. Set `FL_DATA` too if you can: it lets the recap name Waves plugins and leave out what your own templates load.
+2. Run `docker compose up --build`
+3. Open http://localhost:8080 and press "Make my recap"
+
+For more folders, add a line for each under `volumes` in `docker-compose.yml`. Folders are mounted read-only and the page can only be reached from your own computer. On Windows, reading projects through Docker is slower than running it directly.
+
 ## Privacy
 
 Everything stays on your computer. Your projects are only read, never changed, and nothing is uploaded. The recap page and its cache are saved in `output/`, which git ignores. They contain your project names and file paths, so look before you share them.

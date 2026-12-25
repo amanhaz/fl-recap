@@ -1,0 +1,6 @@
+output
+.git
+docs
+__pycache__
+test_recap.py
+.env

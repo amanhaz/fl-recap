@@ -102,7 +102,7 @@ def build(saves, year, ids={}, templates=()):
         names = C(n for s in g if not UNNAMED.match(n := base(s["path"])))
         name = names.most_common(1)[0][0] if names else "untitled"
         tpl = template_of(items(g[0], ids), bags); from_template += bool(tpl)
-        added = {x for x in items(last, ids) - tpl if x[0] != "smp" or not (x[1] in stock_smp or FL_MADE.search(x[1]))}
+        added = {x for x in items(last, ids) - tpl if x[0] != "smp" or not (x[1] in stock_smp or re.search(rules.STOCK_SAMPLES, x[1], re.I) or FL_MADE.search(x[1]))}
         projects.append(dict(name=name, hours=hours, saves=len(g), days=len(days), secs=last["secs"], channels=last["channels"],
             synths=len(last["gens"]), new=new, notes=last["notes"]))
         audio[len(projects) - 1] = dict(path=last["path"], mtime=last["mtime"], paths=[s["path"] for s in g], names=list(names))

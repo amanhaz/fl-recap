@@ -54,7 +54,7 @@ def plugin_names():
 
 def templates():
     """FL's templates and the person's own, so a project isn't credited with what its template loaded."""
-    out = []
+    out = [dict(created=None, samples=t["samples"], gens=[[n, None] for n in t["instruments"]], fx=[[n, None] for n in t["effects"]], stock=True) for t in rules.DEFAULT_PROJECTS]
     for f in places.template_files():
         try: s = os.stat(f)
         except OSError: continue
