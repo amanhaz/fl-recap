@@ -14,7 +14,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 section{position:fixed;inset:48px 0 78px;display:none;flex-direction:column;justify-content:safe center;gap:clamp(14px,3.2vh,38px);padding:6px var(--edge);overflow:auto}
 section.on{display:flex}
 section>*{width:100%;max-width:1200px;margin-inline:auto;flex-shrink:0}
-h1{font-weight:700;font-stretch:75%;font-size:clamp(3.1rem,9.6vw,8rem);line-height:.9;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-family:Bahnschrift,"DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif;font-weight:700;font-stretch:75%;font-size:clamp(3.1rem,9.6vw,8rem);line-height:.9;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}
 h1.long{font-size:clamp(2.3rem,5.4vw,4.4rem);line-height:.94}
 p{max-width:62ch;font-size:clamp(1.05rem,1.6vw,1.3rem)}
 .txt{display:grid;gap:14px}
@@ -156,7 +156,7 @@ $('#play').onclick=()=>{if(timer)return stop();
 
 /* share picture */
 const cv=$('canvas'),x=cv.getContext('2d'),F='Bahnschrift,"DIN Alternate","Roboto Condensed",sans-serif';
-function T(s,px,X,Y,w,max,col){x.font=`${w} ${px}px ${F}`;x.fontStretch=w==700?'condensed':'normal';x.fillStyle=col||'#000';s=String(s);if(max&&x.measureText(s).width>max){while(s&&x.measureText(s+'…').width>max)s=s.slice(0,-1);s+='…'}x.fillText(s,X,Y)}
+function T(s,px,X,Y,w,max,col){x.font=`${w} ${px}px ${w==700?F.replace('DIN Alternate','DIN Condensed'):F}`;x.fontStretch=w==700?'condensed':'normal';x.fillStyle=col||'#000';s=String(s);if(max&&x.measureText(s).width>max){while(s&&x.measureText(s+'…').width>max)s=s.slice(0,-1);s+='…'}x.fillText(s,X,Y)}
 x.fillStyle='#ffd02e';x.fillRect(0,0,1080,1920);
 T(`My ${D.year} in`,150,66,190,700,940);T('FL Studio',150,66,325,700,940);
 MON.forEach((m,i)=>{for(let d=0;d<dim(i);d++){x.fillStyle=D.days[iso(i,d+1)]?'#000':(d>>2)&1?'rgba(0,0,0,.17)':'rgba(0,0,0,.09)';x.fillRect(70+d*30.4,390+i*38,27,34)}});
