@@ -10,12 +10,13 @@ def for_web(page, prefix):
     def link(m): songs.append(url2pathname(urlparse(json.loads(m[1])).path)); return f'"src": "{prefix}{len(songs) - 1}"'
     return re.sub(r'"src": ("file:[^"]+")', link, page.read_text(encoding="utf-8")), songs
 
-def send_song(h, path):
-    """Sends audio, in pieces when asked, so the player can skip ahead."""
+def send_song(h, path, most=None):
+    """Sends audio, in pieces when asked, so the player can skip ahead. `most` keeps each piece short, for slow links."""
     try: size = os.path.getsize(path)
     except OSError: return h.send_error(404)
     m = re.fullmatch(r"bytes=(\d+)-(\d*)", h.headers.get("Range", ""))
     a = int(m[1]) if m else 0; b = min(int(m[2]) if m and m[2] else size - 1, size - 1)
+    if m and most: b = min(b, a + most - 1)
     if a > b: return h.send_error(416)
     h.send_response(206 if m else 200); h.send_header("Content-Type", mimetypes.guess_type(path)[0] or "audio/mpeg")
     h.send_header("Accept-Ranges", "bytes"); h.send_header("Cache-Control", "private"); h.send_header("Content-Length", str(b - a + 1))
@@ -30,6 +31,7 @@ def send_song(h, path):
 
 class Share:
     """Serves one recap and its songs, and nothing else, to anyone who has the link."""
+    most = None
     def __init__(self, used=lambda: None):
         share, self.key, self.html, self.songs = self, secrets.token_urlsafe(12), "", []
         class Page(BaseHTTPRequestHandler):
@@ -39,7 +41,7 @@ class Share:
                 key, _, rest = self.path[1:].partition("/")
                 if not secrets.compare_digest(key.encode(), share.key.encode()): return self.send_error(404)
                 used()
-                if (m := re.fullmatch(r"song/(\d{1,3})", rest)) and int(m[1]) < len(share.songs): return send_song(self, share.songs[int(m[1])])
+                if (m := re.fullmatch(r"song/(\d{1,3})", rest)) and int(m[1]) < len(share.songs): return send_song(self, share.songs[int(m[1])], share.most)
                 if rest: return self.send_error(404)
                 body = share.html.encode()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(body)))

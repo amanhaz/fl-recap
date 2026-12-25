@@ -33,11 +33,13 @@ Press "View on your phone" on the first or last slide and scan the code. It work
 
 This makes a temporary `https` link with [Cloudflare's free tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). The first time, FL Recap downloads Cloudflare's tunnel program (20 to 60 MB) and checks that it's the real one. You don't need an account.
 
+If Cloudflare is busy, the link comes from [localtunnel](https://theboroer.github.io/localtunnel-www/) instead. It shows a warning page first and asks for a password, which FL Recap shows under the code.
+
 It isn't available in Docker or with `--folder`.
 
 ## Privacy
 
-Your projects are only read, never changed. Your recap stays on your computer unless you press "View on your phone". Then anyone with the link can open that recap and its songs, and they pass through Cloudflare's servers.
+Your projects are only read, never changed. Your recap stays on your computer unless you press "View on your phone". Then anyone with the link can open that recap and its songs, and they pass through Cloudflare's or localtunnel's servers. With localtunnel, the stretch between your computer and its server isn't encrypted, and the password is your computer's public internet address.
 
 The link has a random key and stops working shortly after you close the recap on your computer. The code is all here if you want to check.
 

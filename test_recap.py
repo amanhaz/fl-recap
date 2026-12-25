@@ -1,4 +1,4 @@
-import datetime as dt, hashlib, json, os, struct, tempfile, unittest, uuid
+import datetime as dt, hashlib, json, os, socket, struct, tempfile, unittest, uuid
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -126,6 +126,7 @@ class T(unittest.TestCase):
         code, html = get(link)
         self.assertEqual((code, json.loads(html)["src"]), (200, f"/{s.key}/song/0"))
         self.assertEqual(get(link + "/song/0", Range="bytes=10-19"), (206, bytes(range(10, 20))))
+        s.most = 4; self.assertEqual(get(link + "/song/0", Range="bytes=10-"), (206, bytes(range(10, 14))))
         root = link[:-len(s.key)]
         for bad in (root, root + "wrong", root + "song/0", link + "/song/1", link + "/../r.html", link + "/make"): self.assertEqual(get(bad)[0], 404, bad)
     def test_wrong_tunnel_program_never_runs(self):
@@ -137,6 +138,22 @@ class T(unittest.TestCase):
         self.put("two.flp", flp(dt.datetime(2026, 3, 2, 9), 1), dt.datetime(2026, 3, 2, 21))
         os.mkdir(os.path.join(self.d, "out")); d = build(scan([self.d], 2026, os.path.join(self.d, "out", "c.jsonl"), lambda *a: None), 2026)
         self.assertEqual((d["projects"], d["at_hour"][21], sum(d["at_hour"])), (2, 2, 2))
+    def test_backup_link(self):   # a stand-in for localtunnel's server, on this computer
+        far = socket.create_server(("127.0.0.1", 0)); self.addCleanup(far.close); real = tunnel.dial
+        answers = {"https://localtunnel.me/?new": b'{"url": "https://a-b.loca.lt", "port": 5, "max_conn_count": 1}', "https://loca.lt/mytunnelpassword": b"203.0.113.7"}
+        s = phone.Share(); self.addCleanup(s.close); s.html = "hello"
+        with mock.patch.object(tunnel, "Tunnel", side_effect=tunnel.Trouble("busy")), mock.patch.object(tunnel, "fetch", lambda u, *a: answers[u]), \
+             mock.patch.object(tunnel, "dial", lambda h, p: real("127.0.0.1", far.getsockname()[1] if h == "a-b.loca.lt" else p)):
+            t = tunnel.link(s.server.server_port, self.d); self.addCleanup(t.close)
+            self.assertEqual((s.link(t.address), t.password), (f"https://a-b.loca.lt/{s.key}", "203.0.113.7"))
+            for _ in range(2):   # one visitor after another on the same tunnel
+                far.settimeout(10); c = far.accept()[0]; c.settimeout(10); c.sendall(f"GET /{s.key} HTTP/1.0\r\n\r\n".encode()); got = b""
+                while d := c.recv(4096): got += d
+                c.close(); self.assertTrue(got.endswith(b"hello"))
+            t.close(); self.assertFalse(t.alive())
+    def test_bad_backup_keeps_the_first_reason(self):
+        with mock.patch.object(tunnel, "Tunnel", side_effect=tunnel.Trouble("busy")), mock.patch.object(tunnel, "fetch", return_value=b'{"url": "https://evil.example", "port": 5}'):
+            with self.assertRaisesRegex(tunnel.Trouble, "busy"): tunnel.link(1, self.d)
     def test_empty(self): self.assertIsNone(build([], 2026))
 
 if __name__ == "__main__": unittest.main()

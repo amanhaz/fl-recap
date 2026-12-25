@@ -73,12 +73,12 @@ def run(make, Problem, year, show, serve=None):
                         if not net or not net[-1][1].alive():
                             for s, _ in net: s.close()
                             net.clear(); s = phone.Share(used)
-                            try: net.append((s, tunnel.Tunnel(s.server.server_port, DATA)))
+                            try: net.append((s, tunnel.link(s.server.server_port, DATA)))
                             except BaseException: s.close(); raise
-                        s, t = net[-1]; s.show(made[-1]); u = s.link(t.address)
+                        s, t = net[-1]; s.most = 1_500_000 if t.password else None; s.show(made[-1]); u = s.link(t.address)
                     except tunnel.Trouble as e: return self.reply({"error": str(e)})
                     except OSError: return self.reply({"error": "The link couldn't be made. Try again."})
-                seen[0] = time.time(); return self.reply({"link": u, "rows": phone.qr(u)})
+                seen[0] = time.time(); return self.reply({"link": u, "rows": phone.qr(u), "password": t.password})
             if self.path == "/pick" and not serve:
                 p = ask_folder(); seen[0] = time.time()
                 if p is None: return self.reply({"error": "The folder window couldn't open here. Type or paste the path instead."})

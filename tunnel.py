@@ -1,9 +1,12 @@
-"""A temporary public https link to a page on this computer, through Cloudflare's free tunnel program (cloudflared).
+"""A temporary public https link to a page on this computer.
 
-It's only downloaded when someone asks for a link. The version and its fingerprints are fixed here, so nothing else can run in its place.
+Cloudflare's free tunnel program (cloudflared) comes first. If Cloudflare says no, localtunnel.me is the backup: it needs
+no program, but asks each visitor for a password.
+
+cloudflared is only downloaded when someone asks for a link. The version and its fingerprints are fixed here, so nothing else can run in its place.
 To update: change VERSION and copy the new fingerprints from https://github.com/cloudflare/cloudflared/releases
 """
-import atexit, hashlib, io, json, os, platform, re, subprocess, sys, tarfile, threading, time
+import atexit, hashlib, io, ipaddress, json, os, platform, re, socket, subprocess, sys, tarfile, threading, time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -67,6 +70,7 @@ def tie(process):
     return job
 
 class Tunnel:
+    password = None
     def __init__(self, port, folder, wait=45):
         exe = program(folder); blank = Path(folder) / "empty.yml"; blank.write_text("", encoding="utf-8")   # so a person's own Cloudflare settings aren't used
         try: self.process = subprocess.Popen([str(exe), "tunnel", "--config", str(blank), "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **HIDE)
@@ -85,3 +89,54 @@ class Tunnel:
     def alive(self): return bool(self.address) and self.process.poll() is None
     def close(self):
         if self.process.poll() is None: self.process.terminate()
+
+def dial(host, port):
+    s = socket.create_connection((host, port), timeout=15); s.settimeout(None); s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1); return s
+
+def pour(a, b):
+    """Copies everything from one connection to the other, then ends both."""
+    try:
+        while d := a.recv(1 << 16): b.sendall(d)
+    except OSError: pass
+    for s in (a, b):
+        try: s.shutdown(socket.SHUT_RDWR)
+        except OSError: pass
+
+class Backup:
+    """A link from localtunnel.me. It hands visitors over connections that this computer opens and keeps waiting."""
+    def __init__(self, port):
+        no = Trouble("The backup link didn't work either. Try again in a few minutes.")
+        try:
+            got = json.loads(fetch("https://localtunnel.me/?new", "application/json")); self.address = got["url"]; there = int(got["port"])
+            lines = max(1, min(int(got.get("max_conn_count") or 1), 10))
+            self.password = str(ipaddress.ip_address(fetch("https://loca.lt/mytunnelpassword", "text/plain").decode().strip()))   # what its warning page asks for
+        except (Trouble, ValueError, KeyError, TypeError): raise no
+        if not re.fullmatch(r"https://[a-z0-9-]+\.loca\.lt", self.address): raise no
+        self.port, self.there, self.open, self.fails, self.lines = port, (self.address[8:], there), True, 0, set()
+        for _ in range(lines): threading.Thread(target=self.wait, daemon=True).start()
+    def wait(self):
+        while self.open and self.fails < 30:
+            far = near = None
+            try:
+                far = dial(*self.there); self.lines.add(far); first = far.recv(1 << 16)
+                if first:
+                    self.fails = 0; near = dial("127.0.0.1", self.port); near.sendall(first)
+                    threading.Thread(target=pour, args=(far, near), daemon=True).start(); pour(near, far)
+                else: time.sleep(.5)
+            except OSError: self.fails += 1; time.sleep(1)
+            finally:
+                self.lines.discard(far)
+                for s in (far, near):
+                    if s: s.close()
+    def alive(self): return self.open and self.fails < 30
+    def close(self):
+        self.open = False
+        for s in list(self.lines):
+            try: s.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+
+def link(port, folder):
+    try: return Tunnel(port, folder)
+    except Trouble as first:
+        try: return Backup(port)
+        except Trouble: raise first
