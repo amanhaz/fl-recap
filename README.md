@@ -1,3 +1,5 @@
+<img src="docs/logo.png" width="96" alt="FL Recap logo">
+
 # FL Recap
 
 Your year in FL Studio, like the one you get for the music you listen to, but for the music you make.
