@@ -39,7 +39,8 @@ def use_timezone(name):
 
 def run(make, Problem, year, show, serve=None):
     token, state, lock = secrets.token_urlsafe(16), {"text": ""}, threading.Lock()
-    home, recap = "/" if serve else "/" + token, {"html": None, "songs": []}
+    base, recap = "" if serve else "/" + token, {"html": None, "songs": []}
+    home = base or "/"
     seen, made, share = [time.time()], [], []
     def used(): seen[0] = max(seen[0], time.time())
     def log(s): state["text"] = s; print(s, flush=True)
@@ -53,8 +54,8 @@ def run(make, Problem, year, show, serve=None):
             return re.fullmatch(r"(localhost|127\.0\.0\.1)(:\d+)?", self.headers.get("Host", ""))
         def do_GET(self):
             if not self.local(): return self.send_error(403)
-            if serve and self.path == "/recap" and recap["html"]: return self.reply(recap["html"], "text/html")
-            if serve and (m := re.fullmatch(r"/song/(\d+)", self.path)) and int(m[1]) < len(recap["songs"]): return phone.send_song(self, recap["songs"][int(m[1])])
+            if self.path == base + "/recap" and recap["html"]: return self.reply(recap["html"], "text/html")
+            if (m := re.fullmatch(re.escape(base) + r"/song/(\d{1,3})", self.path)) and int(m[1]) < len(recap["songs"]): return phone.send_song(self, recap["songs"][int(m[1])])
             if self.path != home: return self.send_error(404)
             data = dict(token=token, pick=not serve, folders=remembered(), year=year, example="D:\\Music\\FL Projects" if sys.platform == "win32" else "/Users/you/Music/FL Projects")
             self.reply((HERE / "setup.html").read_text(encoding="utf-8").replace("/*SETUP*/null", json.dumps(data).replace("<", "\\u003c")), "text/html")
@@ -88,19 +89,20 @@ def run(make, Problem, year, show, serve=None):
                 except Exception as e:
                     DATA.mkdir(parents=True, exist_ok=True); (DATA / "error.txt").write_text(traceback.format_exc(), encoding="utf-8"); print(f"{type(e).__name__}: {e}")
                     return self.reply({"error": f"Something went wrong while making the recap. The details are in {DATA / 'error.txt'}"})
-                if serve:
-                    recap["html"], recap["songs"] = phone.for_web(page, "/song/")
-                    log("Your recap is ready"); return self.reply({"go": "/recap"})
-                log(f"Your recap: {page}")
-                if show: webbrowser.open(page.as_uri())
-                made.append(page); self.reply({"ok": True})
+                html, recap["songs"] = phone.for_web(page, base + "/song/")
+                if not serve: made.append(page); html = html.replace("/*APP*/null", json.dumps(token))   # gives the recap its phone button
+                recap["html"] = html; log(f"Your recap: {page}"); self.reply({"go": base + "/recap"})
 
     server = ThreadingHTTPServer(("0.0.0.0" if os.environ.get("FL_RECAP_FOLDERS") else "127.0.0.1", serve or 0), Page)   # Docker needs 0.0.0.0; server.daemon_threads = True
     url = f"http://127.0.0.1:{server.server_port}{home}"
     print(f"Choose your project folders here: {url}\nPress Ctrl+C to stop.", flush=True)
     if show: webbrowser.open(url)
     def watch():   # the app has no window, so it stops by itself once the page is closed
-        while time.time() - seen[0] < QUIET or lock.locked(): time.sleep(5)
+        last = time.time()
+        while time.time() - seen[0] < QUIET or lock.locked():
+            time.sleep(5)
+            if time.time() - last > 30: used()   # the computer was asleep, so give the page time to come back
+            last = time.time()
         server.shutdown()
     if not serve: threading.Thread(target=watch, daemon=True).start()
     try: server.serve_forever()

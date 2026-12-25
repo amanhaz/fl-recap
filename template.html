@@ -57,12 +57,17 @@ footer .btn[disabled]{visibility:hidden}
 .vel small{height:30px;padding-top:8px;font-size:.9rem;white-space:nowrap}.vel div:first-child{align-items:flex-start}
 #end{display:grid;grid-template-columns:auto 1fr;gap:clamp(20px,5vw,72px);align-items:center}
 canvas{height:min(76vh,800px);display:block}
+.acts{display:flex;flex-wrap:wrap;gap:4px}
+dialog{margin:auto;border:0;padding:24px;width:min(92vw,400px);max-height:94vh;overflow:auto;background:#fff;color:#000}dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog svg{display:block;width:100%}dialog>div{display:grid;gap:14px}dialog p{font-size:1.05rem}#link{overflow-wrap:anywhere;font-weight:600}dialog .btn:hover{background:#ffd02e}dialog [hidden]{display:none}
 @media(max-width:700px){.kinds{grid-template-columns:1fr 1fr 1fr;font-size:.85rem;gap:8px 12px}.two{grid-template-columns:1fr;gap:12px}#end{grid-template-columns:1fr}canvas{height:54vh}.btn{padding:14px 16px}}
 </style></head><body>
 <nav aria-label="Slides"></nav><main></main>
-<footer><button class="btn" id="back">Back</button><button class="btn" id="song"></button><button class="btn" id="next">Next</button></footer><audio id="a0" loop></audio><audio id="a1" loop></audio>
+<footer><button class="btn" id="back">Back</button><button class="btn" id="song"></button><button class="btn" id="next">Next</button></footer><dialog aria-label="View on your phone"><div><svg viewBox="0 0 41 41" role="img" aria-label="QR code that opens your recap" shape-rendering="crispEdges"><path/></svg>
+<p id="say"></p><p id="link"></p><div class="acts"><button class="btn" id="close">Close</button><button class="btn" id="other">Try another code</button></div></div></dialog><audio id="a0" loop></audio><audio id="a1" loop></audio>
 <script>
-const D=/*DATA*/null;
+const D=/*DATA*/null,APP=/*APP*/null;
+const PB=APP?'<button class="btn phone">View on your phone</button>':'';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=n=>Number(n).toLocaleString('en-US'),pl=(n,w)=>`${num(n)} ${w}${n==1?'':'s'}`;
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -78,7 +83,7 @@ const inP=n=>pl(n,'project');
 const nice=s=>s.replace(/\.(wav|mp3|flac|ogg|aiff?)$/i,'');
 const rack=`<div class="rack" role="img" aria-label="${nDays} days with saved work in ${D.year}">${MON.map((m,i)=>`<div class="ch"><span>${m}</span>${Array.from({length:31},(_,d)=>`<i data-c="${i}" data-s="${d}" class="${d>=dim(i)?'none':(D.days[iso(i,d+1)]?'lit ':'')+((d>>2)&1?'b':'')}" title="${m} ${d+1}"></i>`).join('')}</div>`).join('')}</div>`;
 const S=[];const add=(bg,html)=>S.push({bg,html});
-add('#ffd02e',`<div class="txt"><h1>Your ${D.year} in FL Studio</h1><p>You made music on ${nDays} days.</p><button class="btn" id="play">Play your year</button></div>${rack}`);
+add('#ffd02e',`<div class="txt"><h1>Your ${D.year} in FL Studio</h1><p>You made music on ${nDays} days.</p><div class="acts"><button class="btn" id="play">Play your year</button>${PB}</div></div>${rack}`);
 const hm=h=>{const m=Math.round(h*60);return m<60?pl(m,'minute'):`${Math.floor(m/60)} h ${m%60} min`},ms=s=>`${Math.floor(s/60)}:${String(Math.round(s)%60).padStart(2,'0')}`;
 const col=(h,rows,l=inP)=>rows.length?`<div><h2>${h}</h2>${clips(rows,l)}</div>`:'';
 const bn=([a,b])=>!a?`under ${b+1}`:b>=999?`${a}+`:`${a}–${b}`;
@@ -100,7 +105,7 @@ if(D.keys.length)add('#ff8fbd',`<div class="txt"><h1>${esc(D.keys[0][0])}, most 
 {const full=D.prog.length&&D.prog[0][1]>1,c=full?D.prog:D.moves;if(c.length)add('#6db4ff',`<div class="txt"><h1>${esc(c[0][0])}</h1><p>Your favourite chord ${full?'progression':'change'}.</p><button class="btn hear" data-h="c">Hear it</button></div>${clips(c,inP)}`);if(c.length)S[S.length-1].chords=c[0][2]}
 if(D.bass.length)add('#ff8347',`<div class="txt"><h1>Your ${D.is808?'808s':'basslines'} go ${esc(D.bass[0][0])}</h1><p>Your favourite ${D.is808?'808':'bass'} pattern.</p><button class="btn hear" data-h="b">Hear it</button></div>${clips(D.bass,inP)}`);
 add('#d5dce8',`<div class="txt"><h1>${pl(D.streak,'day')} in a row</h1><p>${D.streak_live?"And you're still on it.":`Your longest streak, up to ${date(D.streak_end)}.`}${D.longest>=.5?` Your longest session was ${D.longest} hours.`:''}</p></div>`);
-add('#ffd02e',`<div id="end"><canvas width="1080" height="1920" role="img" aria-label="Summary of your ${D.year}"></canvas><div class="txt"><h1>That's your ${D.year}</h1><p>Save it and show it off.</p><button class="btn" id="save">Save picture</button></div></div>`);
+add('#ffd02e',`<div id="end"><canvas width="1080" height="1920" role="img" aria-label="Summary of your ${D.year}"></canvas><div class="txt"><h1>That's your ${D.year}</h1><p>Save it and show it off.</p><div class="acts"><button class="btn" id="save">Save picture</button>${PB}</div></div></div>`);
 
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav');
 main.innerHTML=S.map(s=>`<section>${s.html}</section>`).join('');
@@ -124,7 +129,7 @@ function go(i){at=Math.max(0,Math.min(S.length-1,i));stop();music();
  document.body.style.setProperty('--bg',S[at].bg);$('#back').disabled=!at;$('#next').disabled=at==S.length-1}
 [...nav.children].forEach((e,i)=>e.onclick=()=>go(i));
 $('#back').onclick=()=>go(at-1);$('#next').onclick=()=>go(at+1);
-addEventListener('keydown',e=>{if(e.key=='ArrowRight')go(at+1);if(e.key=='ArrowLeft')go(at-1)});
+addEventListener('keydown',e=>{if($('dialog').open)return;if(e.key=='ArrowRight')go(at+1);if(e.key=='ArrowLeft')go(at-1)});
 let tx;addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
 addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)go(at+(d<0?1:-1))});
 
@@ -167,5 +172,14 @@ let y=1110;
  x.fillStyle='#fff';x.fillRect(70,y,940,130);T(a,32,96,y+44,400);T(b,60,96,y+106,700,888);y+=138});
 T('Made with FL Recap',32,70,1860,400);
 $('#save').onclick=()=>cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`fl-recap-${D.year}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)});
+/* the app stays open while this page is, so a phone can load the recap from it */
+if(APP){const api=(p,o)=>fetch(p,{method:'POST',headers:{'X-Token':APP},body:'{}',...o}).then(r=>r.ok?r.json():Promise.reject()),here=()=>api('/status').catch(()=>{}),dg=$('dialog');
+ here();setInterval(here,20000);addEventListener('pageshow',here);addEventListener('pagehide',()=>{api('/bye',{keepalive:true}).catch(()=>{})});
+ let codes=[],k=0;const code=()=>{const c=codes[k];$('#link').textContent=c?c.link:'';$('dialog svg').style.display=c?'':'none';$('#other').hidden=codes.length<2;
+  if(c)$('dialog path').setAttribute('d',c.rows.map((r,y)=>[...r].map((v,x)=>v=='1'?`M${x+4} ${y+4}h1v1h-1z`:'').join('')).join(''))};
+ document.querySelectorAll('.phone').forEach(b=>b.onclick=async()=>{let say="Scan with your phone's camera, on the same Wi-Fi. Keep this page open while you watch. If your computer asks about network access, allow it.";codes=[];k=0;
+  try{const r=await api('/phone');codes=r.codes||[];say=r.error||say}catch{say='FL Recap has stopped running. Open it again.'}
+  $('#say').textContent=say;code();if(!dg.open)dg.showModal()});
+ $('#other').onclick=()=>{k=(k+1)%codes.length;code()};$('#close').onclick=()=>dg.close()}
 const start=parseInt(location.hash.slice(1));go(start?start-1:0);
 </script></body></html>

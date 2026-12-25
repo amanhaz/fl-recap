@@ -29,11 +29,11 @@ Pick your project folders, press "Make my recap", and it opens in your browser. 
 
 ## On your phone
 
-After making your recap, go back to the FL Recap page, press "View on your phone" and scan the code. Your phone needs to be on the same Wi-Fi, and the page has to stay open while you watch. This isn't available in Docker.
+Press "View on your phone" on the first or last slide and scan the code. Your phone needs to be on the same Wi-Fi, and the recap has to stay open on your computer while you watch. This isn't available in Docker.
 
 ## Privacy
 
-Nothing is uploaded, and your projects are only read, never changed. Your recap stays on your computer unless you press "View on your phone". Then anyone on your Wi-Fi with the link can open that recap and its songs until you close the page. The code is all here if you want to check.
+Nothing is uploaded, and your projects are only read, never changed. Your recap stays on your computer unless you press "View on your phone". Then anyone on your Wi-Fi with the link can open that recap and its songs until you close it on your computer. The code is all here if you want to check.
 
 ## Run the code yourself
 

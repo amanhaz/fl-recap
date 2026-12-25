@@ -7,18 +7,14 @@ input{font:inherit;color:#000;background:#fff;border:0;border-radius:0;padding:1
 button{font:inherit;font-weight:600;line-height:1;border:0;padding:15px 20px;cursor:pointer;background:rgba(0,0,0,.12);color:#000}
 button:hover{background:#fff}#go{background:#000;color:#fff}#go:hover{background:#fff;color:#000}button:disabled{opacity:.45;cursor:default}
 .bar{display:flex;gap:4px;flex-wrap:wrap;align-items:center}label.y{display:flex;gap:10px;align-items:center;font-weight:600;margin-right:4px}#year{width:6em}
-:focus-visible{outline:3px solid #000;outline-offset:2px}#msg{min-height:3em;white-space:pre-line}[hidden]{display:none!important}
-#phone{display:flex;flex-wrap:wrap;gap:22px;align-items:center}#code{background:#fff;width:min(100%,300px);display:block}#phone div{flex:1 1 260px;display:grid;gap:14px;justify-items:start}#link{overflow-wrap:anywhere;font-weight:600}
+:focus-visible{outline:3px solid #000;outline-offset:2px}#msg{min-height:3em;white-space:pre-line}
 </style></head><body><main>
 <h1>Where are your FL Studio projects?</h1>
 <p>Add as many folders as you like. Your projects won't be changed.</p>
 <div id="rows"></div>
 <div class="bar"><button id="pick">Choose folder</button><button id="type">Type a path</button></div>
 <div class="bar"><label class="y">Year <input id="year" type="number" min="2000" max="2100"></label><button id="go">Make my recap</button></div>
-<p id="msg" role="status"></p>
-<button id="show" hidden>View on your phone</button>
-<section id="phone" hidden><svg id="code" viewBox="0 0 41 41" role="img" aria-label="QR code that opens your recap" shape-rendering="crispEdges"><path/></svg>
-<div><p>Scan this with your phone's camera. Your phone needs to be on the same Wi-Fi.</p><p>Keep this page open while you watch. If your computer asks about network access, allow it.</p><p id="link"></p><button id="other">Not loading? Try another code</button></div></section></main>
+<p id="msg" role="status"></p></main>
 <script>
 const S=/*SETUP*/null,$=s=>document.querySelector(s),msg=t=>$('#msg').textContent=t;
 const api=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'X-Token':S.token},body:JSON.stringify(b||{})});if(!r.ok)throw 0;return r.json()};
@@ -26,8 +22,8 @@ function add(v){const d=document.createElement('div');d.className='row';const i=
  const x=document.createElement('button');x.textContent='Remove';x.onclick=()=>d.remove();d.append(i,x);$('#rows').append(d);return i}
 const paths=()=>[...document.querySelectorAll('#rows input')].map(i=>i.value.trim().replace(/^"|"$/g,'')).filter(Boolean);
 S.folders.forEach(add);$('#year').value=S.year;
-const here=()=>api('/status').catch(()=>{});setInterval(here,20000);addEventListener('pageshow',here);
-addEventListener('pagehide',()=>{fetch('/bye',{method:'POST',headers:{'X-Token':S.token},body:'{}',keepalive:true}).catch(()=>{})});
+const here=()=>api('/status').catch(()=>{});setInterval(here,20000);addEventListener('pageshow',e=>{here();if(e.persisted)location.reload()});
+let leaving=false;addEventListener('pagehide',()=>{if(!leaving)fetch('/bye',{method:'POST',headers:{'X-Token':S.token},body:'{}',keepalive:true}).catch(()=>{})});
 const gone=()=>msg('FL Recap has stopped running. Start it again.');
 if(!S.pick)$('#pick').hidden=true;
 $('#type').onclick=()=>add('').focus();
@@ -35,10 +31,6 @@ $('#pick').onclick=async e=>{e.target.disabled=true;msg('Pick a folder in the wi
  try{const r=await api('/pick');msg(r.error||'');if(r.path&&!paths().includes(r.path)){const e=[...document.querySelectorAll('#rows input')].find(i=>!i.value.trim());e?e.value=r.path:add(r.path)}}catch{gone()}$('#pick').disabled=false};
 $('#go').onclick=async()=>{const b=document.querySelectorAll('button');b.forEach(x=>x.disabled=true);let on=true;
  (async()=>{while(on){try{const r=await api('/status');if(on)msg(r.text)}catch{}await new Promise(r=>setTimeout(r,400))}})();
- try{const r=await api('/make',{folders:paths(),year:+$('#year').value,zone:Intl.DateTimeFormat().resolvedOptions().timeZone});on=false;if(r.go)return location.href=r.go;msg(r.error||'Your recap opened in a new tab.');if(!r.error){$('#phone').hidden=true;$('#show').hidden=false}}catch{on=false;gone()}
+ try{const r=await api('/make',{folders:paths(),year:+$('#year').value,zone:Intl.DateTimeFormat().resolvedOptions().timeZone});on=false;if(r.go){leaving=true;return location.href=r.go}msg(r.error)}catch{on=false;gone()}
  b.forEach(x=>x.disabled=false)};
-let codes=[],at=0;
-function code(){const c=codes[at];$('#link').textContent=c.link;$('#code path').setAttribute('d',c.rows.map((r,y)=>[...r].map((v,x)=>v=='1'?`M${x+4} ${y+4}h1v1h-1z`:'').join('')).join(''));$('#other').hidden=codes.length<2}
-$('#show').onclick=async()=>{try{const r=await api('/phone');if(r.error)return msg(r.error);codes=r.codes;at=0;code();$('#show').hidden=true;$('#phone').hidden=false;$('#phone').scrollIntoView({block:'end'})}catch{gone()}};
-$('#other').onclick=()=>{at=(at+1)%codes.length;code()};
 </script></body></html>
