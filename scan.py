@@ -4,7 +4,8 @@ import music, places, rules
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 VERSION = 5  # raise when parse() changes, so old caches are read again
 
-def walk(root, lo, hi):
+def walk(root, hi):
+    """Every project last saved before `hi`."""
     out, stack = [], [root]
     while stack:
         d = stack.pop()
@@ -16,7 +17,7 @@ def walk(root, lo, hi):
                             if e.name.lower() not in rules.SKIP_FOLDERS and e.name[0] != "." and not getattr(e, "is_junction", bool)(): stack.append(e.path)
                         elif e.name.lower().endswith(".flp"):
                             s = e.stat()
-                            if lo <= s.st_mtime < hi: out.append((e.path, s.st_size, s.st_mtime))
+                            if s.st_mtime < hi: out.append((e.path, s.st_size, s.st_mtime, bool(getattr(s, "st_file_attributes", 0) & 0x400000)))   # last: only in the cloud
                     except OSError: pass
         except OSError: pass
     return out
@@ -135,16 +136,37 @@ def parse(f):
     except Exception as x: r["err"] = f"{type(x).__name__}: {x}"
     return r
 
+def created(path):
+    """Only a project's creation time, which is near the start of the file, so thousands of old projects can be checked quickly."""
+    try:
+        with open(path, "rb") as h: b = h.read(4096)
+        if b[:4] != b"FLhd": return None
+        p = 16 + struct.unpack_from("<I", b, 4)[0]
+        major = 0
+        while True:
+            e = b[p]; p += 1
+            if e < 192: p += 1 if e < 64 else 2 if e < 128 else 3 if e == 172 and major >= 26 else 4; continue
+            l = s = 0
+            while True:
+                c = b[p]; p += 1; l |= (c & 127) << s; s += 7
+                if c < 128: break
+            if e == 199: major = int(b[p:p + l].split(b".")[0])
+            if e == 237: return struct.unpack_from("<d", b, p)[0]
+            p += l
+    except (OSError, IndexError, ValueError, struct.error): return None
+
 def scan(roots, year, cache, log=print):
-    """Parsed saves from `year`. A save copied into several folders counts once."""
+    """Parsed saves from `year`, and older ones of the same projects, to tell which hours are new. A save copied into several folders counts once."""
     lo, hi = (datetime.datetime(y, 1, 1).timestamp() for y in (year, year + 1))
-    with ThreadPoolExecutor(8) as ex: files = [f for l in ex.map(lambda r: walk(r, lo, hi), roots) for f in l]
+    with ThreadPoolExecutor(8) as ex: files = [f for l in ex.map(lambda r: walk(r, hi), roots) for f in l]
     skip = [os.path.dirname(cache)] + [t for t in places.template_files()]
-    uniq = {}
-    for f in files:
+    uniq, older = {}, {}
+    for *f, cloud in files:
+        f = tuple(f); to = uniq if f[2] >= lo else older
+        if to is older and cloud: continue   # reading it would download it
         if any(places.inside(f[0], s) for s in skip): continue
         k = (os.path.basename(f[0]).lower(), f[1], int(f[2]))
-        if k not in uniq or (len(f[0]), f[0]) < (len(uniq[k][0]), uniq[k][0]): uniq[k] = f
+        if k not in to or (len(f[0]), f[0]) < (len(to[k][0]), to[k][0]): to[k] = f
     old = {}
     if os.path.exists(cache):
         with open(cache, encoding="utf-8") as h:
@@ -154,8 +176,14 @@ def scan(roots, year, cache, log=print):
     todo = [f for f in uniq.values() if f not in old]
     log(f"Found {len(uniq)} saves from {year}. Reading {len(todo)} new ones...")
     done = [old[f] for f in uniq.values() if f in old]
-    if todo:
-        with ProcessPoolExecutor(min(6, os.cpu_count() or 2)) as ex: done += ex.map(parse, todo, chunksize=16)
+    def read(todo):
+        if not todo: return []
+        with ProcessPoolExecutor(min(6, os.cpu_count() or 2)) as ex: return list(ex.map(parse, todo, chunksize=16))
+    done += read(todo)
+    stamps = {r["created"] for r in done if r["created"]}
+    with ThreadPoolExecutor(8) as ex: born = list(ex.map(lambda f: created(f[0]), older.values()))
+    same = [f for f, c in zip(older.values(), born) if c in stamps]
+    done += [old[f] for f in same if f in old] + [r for r in read([f for f in same if f not in old]) if "err" not in r]
     with open(cache + ".tmp", "w", encoding="utf-8") as h:
         for r in done: h.write(json.dumps(r) + "\n")
     os.replace(cache + ".tmp", cache)

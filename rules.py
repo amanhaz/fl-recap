@@ -34,6 +34,9 @@ DEFAULT_PROJECTS = [
 
 # What FL adds to a file name when it autosaves, removed to get the project's name.
 SAVE_SUFFIX = r"(\s*\((autosaved|overwritten|backup)[^)]*\)(_\d+)?)+$"
+# Endings that mark another version of the same song, like "v2", "final" or "copy (2)". Anything else added to a
+# name only counts as a version when the name without it is there too: "song 2" next to "song", but not "beat 12" next to "beat 13".
+VERSION_MARK = r"[\s_.\-(\[]+(v(er(sion)?)?[\s.]?\d+|final|copy|mix|master(ed)?|new|old|backup|wip|alt|edit)[\s_.()\[\]-]*\d*[\s)\]]*$"
 UNNAMED = r"^(untitled|new project|project_?\d*|)$"
 
 # Clean-up of plugin and maker names: pattern -> replacement.

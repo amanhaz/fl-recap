@@ -67,6 +67,42 @@ def template_of(first, bags):
         if n >= 3 and same >= n / 2 and (same, -n) > score: best, score = b, (same, -n)
     return best
 
+def songs_of(group, renames=True):
+    """Splits saves with the same creation time into songs. A new song made from an old project keeps the old one's creation time."""
+    def plain(n):
+        while (m := re.sub(rules.VERSION_MARK, "", n, flags=re.I)) and m != n: n = m
+        return n
+    names = [None if UNNAMED.match(n := base(s["path"]).lower()) else plain(n) for s in group]
+    there = sorted({n for n in names if n and len(n) > 2}, key=len)
+    song = {n: next((k for k in there if n.startswith(k) and not n[len(k):][:1].isalpha()), n) for n in set(names) if n}
+    keys = [song.get(n) for n in names]
+    for order in (range(len(keys) - 2, -1, -1), range(1, len(keys))):   # saves from before it had a name belong to the name that came next
+        for i in order:
+            if keys[i] is None: keys[i] = keys[i + 1 if order.step < 0 else i - 1]
+    out = {}
+    for k, s in zip(keys, group): out.setdefault(k, []).append(s)
+    out = list(out.values())
+    for b in out[1:] if renames else []:      # carried on under another name, and the old name never saved again: still one song
+        for a in out:
+            if a is b or not a or not b: continue
+            w, t = steps([a[-1], b[0]])[0]
+            if 0 < w <= rules.SESSION_GAP_MINUTES * 60 and 0 <= t <= w * 1.05: b[:0] = a; a.clear(); break
+    return [g for g in out if g]
+
+def unseen(song, older, others, ids):
+    """Seconds on FL's timer from before a song's first save this year that belong to it, or None if nothing older says.
+    `older` are its own saves from earlier years, `others` are saves of projects it may have been made from."""
+    s = song[0]; total = s["spent"] or 0
+    if older: from_ = older[-1]
+    else:
+        can = [o for o in others if (o["spent"] or 0) <= total and o["mtime"] < s["mtime"]] or [o for o in others if (o["spent"] or 0) < total]
+        if not can: return None
+        mine = items(s, ids)
+        def alike(o): b = items(o, ids); return 2 * sum((b & mine).values()) - sum(b.values()), o["spent"] or 0
+        from_ = max(can, key=alike)
+    w, t = steps([from_, s])[0]
+    return max(0, min(t, w) if w > 0 else t)
+
 def tempo_bands(tempos):
     """Up to seven equal steps across the range this person works in, whether that's 70 to 95 or 120 to 180."""
     v = sorted(t for t, n in tempos.items() for _ in range(n))
@@ -98,9 +134,10 @@ def times(group, new, limit, share=1):
     c = credit(group, new, limit, share)
     return sum(a for _, a, _ in c) / 3600, sum(o for _, _, o in c) / 3600
 
-def credit(group, new, limit, share=1):
-    """[(when, active, open)] in seconds, one for each save. Time from before the first save that still exists can't be checked, so it counts by `share`. FL's timer runs while you're away and sometimes jumps, so it never gets more than real time."""
-    first = (group[0]["spent"] or 0) * 86400 if new else 0
+def credit(group, new, limit, share=1, before=None):
+    """[(when, active, open)] in seconds, one for each save. Time from before the first save that still exists can't be checked, so it counts by `share`. FL's timer runs while you're away and sometimes jumps, so it never gets more than real time.
+    `before` is that earlier time in seconds, when an older save shows how much of it is this song's."""
+    first = before if before is not None else (group[0]["spent"] or 0) * 86400 if new else 0
     if group[0]["created"] and first: first = min(first, max(0, group[0]["mtime"] - (EPOCH + dt.timedelta(days=group[0]["created"])).timestamp()))
     if first > rules.MAX_HOURS_A_DAY * 3600 * len({dt.date.fromtimestamp(s["mtime"]) for s in group}): first = 0   # impossible, so don't believe any of it
     out = [(group[0]["mtime"], max(min(first, limit), first * share), first)]
@@ -111,11 +148,20 @@ def credit(group, new, limit, share=1):
 
 def build(saves, year, ids={}, templates=()):
     saves = sorted((s for s in saves if "err" not in s), key=lambda s: s["mtime"])
+    start = dt.datetime(year, 1, 1).timestamp(); everything, saves = saves, [s for s in saves if s["mtime"] >= start]
     if not saves: return None
-    groups = collections.defaultdict(list)
-    stamps = {t["created"] for t in templates}     # opened a template and saved it under a new name: tell those apart by name
-    for s in saves: groups[s["created"] if s["created"] and s["created"] not in stamps else base(s["path"]).lower()].append(s)
-    limit = idle_limit(groups.values()); share = working_share(groups.values(), limit)
+    made = collections.defaultdict(list)
+    stamps = {t["created"] for t in templates}     # opened a template and saved it under a new name
+    for s in everything: made[s["created"] or base(s["path"]).lower()].append(s)
+    groups = []     # (saves this year, saves from earlier years, seconds before the first save this year)
+    for c, g in made.items():
+        songs = songs_of(g, c not in stamps) if g[0]["created"] else [g]
+        for song in songs:
+            now, older = [s for s in song if s["mtime"] >= start], [s for s in song if s["mtime"] < start]
+            if not now: continue
+            others = [s for o in songs if o is not song for s in o] + [t for t in templates if t["created"] and t["created"] == c]
+            groups.append((now, older, unseen(now, older, others, ids)))
+    limit = idle_limit([g for g, _, _ in groups]); share = working_share([g for g, _, _ in groups], limit)
     bags = [items(t, ids) for t in templates]; from_template = 0
     stock_smp = {n for t, b in zip(templates, bags) if t.get("stock") for k, n in b if k == "smp"}   # sounds FL puts in every new project
 
@@ -126,13 +172,13 @@ def build(saves, year, ids={}, templates=()):
     at_hour = [0] * 24     # how many projects were worked on during each hour of the day
     tempo, bass_other, modes, loops = [C() for _ in SLOTS], C(), C(), []
     projects, notes, started, audio, chorded = [], 0, 0, {}, 0
-    for g in groups.values():
+    for g, older, before in groups:
         last = g[-1]
         born = EPOCH + dt.timedelta(days=last["created"]) if last["created"] and 0 < last["created"] < 80000 else None
-        new = born is None or born.year == year
+        new = not older and (born is None or born.year == year or before is not None)
         started += new
         days = {dt.date.fromtimestamp(s["mtime"]) for s in g}
-        spent = credit(g, new, limit, share); hours, opened = (sum(c[i] for c in spent) / 3600 for i in (1, 2))
+        spent = credit(g, new, limit, share, before); hours, opened = (sum(c[i] for c in spent) / 3600 for i in (1, 2))
         for h in {dt.datetime.fromtimestamp(s["mtime"]).hour for s in g}: at_hour[h] += 1
         names = C(n for s in g if not UNNAMED.match(n := base(s["path"])))
         name = names.most_common(1)[0][0] if names else "untitled"

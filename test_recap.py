@@ -16,14 +16,14 @@ def var(e, d):
         if not n: return out + d
 def u16(s): return (s + "\0").encode("utf-16-le")
 def rec(i, d): return struct.pack("<IQ", i, len(d)) + d
-def flp(created, spent, notes=(60, 64, 67)):
+def flp(created, spent, notes=(60, 64, 67), own=None):
     days = (created - dt.datetime(1899, 12, 30)).total_seconds() / 86400
     wid = uuid.UUID("56535454-3337-4D6A-3337-206D6F6E6F00")
     shell = b"\x0a\0\0\0" + rec(52, wid.bytes_le) + rec(54, b"WaveShell1-VST3") + rec(56, b"Waves")
     b = var(199, b"26.1.0.1\0") + bytes([172, 0, 0, 0]) + bytes([156]) + struct.pack("<I", 140000)
     b += var(237, struct.pack("<dd", days, spent / 24))
     b += bytes([65, 1, 0]) + var(224, b"".join(struct.pack("<IHHIHH8x", i, 0, 0, 48, k, 0) for i, k in enumerate(notes)))
-    b += bytes([64, 0, 0]) + var(201, u16("Sytrus")) + var(196, u16("C:\\packs\\kick.wav"))
+    b += bytes([64, 0, 0]) + var(201, u16("Sytrus")) + var(196, u16("C:\\packs\\kick.wav")) + (var(196, u16(own)) if own else b"")
     b += var(236, b"\0" * 12) + var(201, u16("Fruity Limiter")) + var(201, u16("Fruity Wrapper")) + var(213, shell)
     return b"FLhd" + struct.pack("<IHHH", 6, 0, 1, 96) + b"FLdt" + struct.pack("<I", len(b)) + b
 
@@ -133,6 +133,28 @@ class T(unittest.TestCase):
         with mock.patch.object(tunnel, "fetch", return_value=b"something else"), mock.patch.object(tunnel.platform, "machine", return_value="x86_64"), mock.patch.object(tunnel.subprocess, "Popen") as ran:
             with self.assertRaises(tunnel.Trouble): tunnel.Tunnel(1, self.d)
         ran.assert_not_called(); self.assertEqual(os.listdir(self.d), [])
+    def test_songs_made_from_an_old_project(self):
+        old, day = dt.datetime(2024, 5, 1), lambda m, h=20: dt.datetime(2026, m, 1, h)
+        self.put("base.flp", flp(old, 10), dt.datetime(2024, 6, 1))
+        for i, n in enumerate(("night bus", "glass garden", "beat 12", "beat 13")): self.put(n + ".flp", flp(old, 14, own=n + ".wav"), day(i + 2))
+        self.put("glass garden v2.flp", flp(old, 14.5, own="glass garden.wav"), day(3, 21))
+        os.mkdir(os.path.join(self.d, "out")); saves = scan([self.d], 2026, os.path.join(self.d, "out", "c.jsonl"), lambda *a: None)
+        d = build(saves, 2026); self.assertEqual((d["projects"], d["started"], d["hours"], d["saves"]), (4, 4, 16.5, 5))
+        d = build([s for s in saves if "base" not in s["path"]], 2026); self.assertLess(d["hours"], 1)   # base is gone: never guess
+    def test_song_from_last_year_only_gets_new_hours(self):
+        c = dt.datetime(2025, 11, 1)
+        self.put("song/Backup/song (autosaved at 20h00).flp", flp(c, 6), dt.datetime(2025, 12, 1, 20)); self.put("song/song.flp", flp(c, 9), dt.datetime(2026, 2, 1, 20))
+        os.mkdir(os.path.join(self.d, "out")); d = build(scan([self.d], 2026, os.path.join(self.d, "out", "c.jsonl"), lambda *a: None), 2026)
+        self.assertEqual((d["projects"], d["started"], d["hours"], d["saves"]), (1, 0, 3, 1))
+    def test_songs_of(self):
+        from stats import songs_of
+        def n(*xs): return sorted(len(g) for g in songs_of([dict(path=f"/x/{p}.flp", mtime=m * 60, spent=t / 1440) for p, m, t in xs]))
+        self.assertEqual(n(("a", 0, 0), ("a_2", 900, 9), ("a final", 1800, 20), ("a - Copy (2)", 2700, 30)), [1, 3])     # too short a name to compare
+        self.assertEqual(n(("rider", 0, 0), ("rider_2", 900, 9), ("rider final", 1800, 20), ("rider - Copy (2)", 2700, 30), ("rider vComp", 3600, 40), ("riders", 4500, 50)), [1, 5])
+        self.assertEqual(n(("beat 12", 0, 0), ("beat 13", 900, 9)), [1, 1])
+        self.assertEqual(n(("untitled", 0, 0), ("a", 900, 9), ("b", 1800, 9)), [1, 2])
+        self.assertEqual(n(("idea", 0, 0), ("night bus", 10, 10)), [2])                       # renamed while working
+        self.assertEqual(n(("idea", 0, 50), ("night bus", 10, 10)), [1, 1])                   # went back to an older project
     def test_hours_count_projects_not_saves(self):
         for i in range(3): self.put("one.flp" if not i else f"one_{i}.flp", flp(dt.datetime(2026, 3, 1, 9), 1, (60, 64 + i)), dt.datetime(2026, 3, 1, 21, 10 * i))
         self.put("two.flp", flp(dt.datetime(2026, 3, 2, 9), 1), dt.datetime(2026, 3, 2, 21))
