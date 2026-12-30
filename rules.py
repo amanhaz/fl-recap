@@ -43,12 +43,8 @@ UNNAMED = r"^(untitled|new project|project_?\d*|)$"
 PLUGIN_NAMES = {r"\s*[(_]?x64\)?$": "", r"\s+vst3?$": ""}
 MAKER_NAMES = {r"[ ,]+(inc|llc|gmbh|ltd|audio)\.?$": ""}
 
-# Chord shapes: semitones above the root -> name.
-CHORDS = {
-    (0, 4, 7): "", (0, 3, 7): "m", (0, 3, 6): "dim", (0, 4, 8): "aug", (0, 2, 7): "sus2", (0, 5, 7): "sus4",
-    (0, 4, 7, 11): "maj7", (0, 4, 7, 10): "7", (0, 3, 7, 10): "m7", (0, 3, 7, 11): "mM7", (0, 3, 6, 10): "m7b5", (0, 3, 6, 9): "dim7",
-    (0, 2, 4, 7): "add9", (0, 2, 3, 7): "madd9", (0, 2, 4, 7, 11): "maj9", (0, 2, 3, 7, 10): "m9", (0, 2, 4, 7, 10): "9",
-}
+# Instruments that play drums or slices from different keys, so their notes are never part of a chord.
+DRUM_PLUGINS = r"^(FPC|Slicex|Fruity Slicer|Fruity DrumSynth Live|Drumaxx|BeepMap|Fruit Kick)\b|drum|battery|slicer"
 
 # Times of day: name -> the hour it starts. Each lasts six hours.
 TIMES_OF_DAY = {"Morning": 6, "Afternoon": 12, "Evening": 18, "Late night": 0}
@@ -56,6 +52,7 @@ TIMES_OF_DAY = {"Morning": 6, "Afternoon": 12, "Evening": 18, "Late night": 0}
 SESSION_GAP_MINUTES = 45   # saves closer together than this are one session
 IDLE_MINUTES = (10, 60)    # the longest gap between saves that still counts as working is measured per person, within these limits
 MAX_HOURS_A_DAY = 16       # a project timer that claims more than this for each day it was saved is ignored
+KEY_NOTES = 24            # a key is only guessed from at least this many notes
 TOUCHED_MINUTES = 20       # tempo only counts projects worked on this long, so FL's default 130 BPM doesn't win
 
 SKIP_FOLDERS = {"windows", "program files", "program files (x86)", "programdata", "$recycle.bin", "appdata", "library", "node_modules", "system volume information"}

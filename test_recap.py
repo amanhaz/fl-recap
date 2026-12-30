@@ -16,13 +16,15 @@ def var(e, d):
         if not n: return out + d
 def u16(s): return (s + "\0").encode("utf-16-le")
 def rec(i, d): return struct.pack("<IQ", i, len(d)) + d
-def flp(created, spent, notes=(60, 64, 67), own=None):
+def flp(created, spent, notes=(60, 64, 67), own=None, extra=(), playlist=()):
     days = (created - dt.datetime(1899, 12, 30)).total_seconds() / 86400
     wid = uuid.UUID("56535454-3337-4D6A-3337-206D6F6E6F00")
     shell = b"\x0a\0\0\0" + rec(52, wid.bytes_le) + rec(54, b"WaveShell1-VST3") + rec(56, b"Waves")
     b = var(199, b"26.1.0.1\0") + bytes([172, 0, 0, 0]) + bytes([156]) + struct.pack("<I", 140000)
     b += var(237, struct.pack("<dd", days, spent / 24))
     b += bytes([65, 1, 0]) + var(224, b"".join(struct.pack("<IHHIHH8x", i, 0, 0, 48, k, 0) for i, k in enumerate(notes)))
+    if extra: b += bytes([65, 2, 0]) + var(224, b"".join(struct.pack("<IHHIHH8x", i, 0, 0, 48, k, 0) for i, k in enumerate(extra)))
+    if playlist: b += var(233, b"".join(struct.pack("<IHHIHHHHIII", i * 384, 20480, 20480 + p, 384, 0, 0, 0, 0x40, 0, 0, 0) for i, p in enumerate(playlist)))
     b += bytes([64, 0, 0]) + var(201, u16("Sytrus")) + var(196, u16("C:\\packs\\kick.wav")) + (var(196, u16(own)) if own else b"")
     b += var(236, b"\0" * 12) + var(201, u16("Fruity Limiter")) + var(201, u16("Fruity Wrapper")) + var(213, shell)
     return b"FLhd" + struct.pack("<IHHH", 6, 0, 1, 96) + b"FLdt" + struct.pack("<I", len(b)) + b
@@ -78,21 +80,42 @@ class T(unittest.TestCase):
         self.assertEqual(base("/a/beat (autosaved on 12-25-2026 at 6h09).flp"), "beat")
         self.assertEqual(clean("TyrellN6(x64)", {}), "TyrellN6")
         self.assertEqual(key_of([20, 0, 8, 12, 0, 10, 0, 16, 6, 0, 8, 0]), "C minor")
+    def test_key_ignores_unused_patterns(self):
+        c = dt.datetime(2026, 3, 1); a_minor, other = (57, 60, 64, 57, 59, 62, 64, 57) * 4, (61, 65, 68, 61, 63, 66, 68, 61) * 12
+        def read(playlist):
+            p = self.put("k.flp", flp(c, 1, a_minor, extra=other, playlist=playlist), c); s = os.stat(p); r = parse((p, s.st_size, s.st_mtime))
+            self.assertNotIn("err", r); return sum(r["keys"]), r["notes"], key_of(r["keys"])
+        self.assertEqual(read((1, 1)), (32, 128, "A minor"))
+        self.assertEqual(read(())[:2], (128, 128))     # nothing in the playlist: every pattern counts
+        self.assertEqual(read((3, 3))[:2], (128, 128))     # only a pattern without notes: the same
+        self.assertNotEqual(read(())[2], "A minor")
     def test_both_key_names(self):
         from stats import both_names
         self.assertEqual([both_names(k) for k in ("A minor", "C major", "F minor", "A# major")], ["Cmaj / Amin", "Cmaj / Amin", "G#maj / Fmin", "A#maj / Gmin"])
     def test_music(self):
         self.assertEqual(music.loop("a a b c d a b c d a b".split()), list("abcd"))
         self.assertEqual(music.loop("a b c a".split()), list("abc"))
-        self.assertEqual(music.chord([57, 60, 64]), (9, "m"))
-        self.assertEqual(music.chord([64, 69, 72]), (9, "m"))
-        bar = 384
-        block = [(i * bar, bar, k) for i, ks in enumerate([(57, 60, 64), (53, 57, 60), (60, 64, 67), (55, 59, 62)] * 2) for k in ks]
-        self.assertEqual([music.roman(int(c.split(":")[0]), c.split(":")[1], 9) for c in music.chords(block, 96)], ["i", "VI", "III", "VII"])
-        arp = [(i * bar + j * 96, 90, k) for i, ks in enumerate([(57, 60, 64), (53, 57, 60)]) for j, k in enumerate(ks)]
-        self.assertEqual(music.chords(arp, 96), ["9:m", "5:"])
+        bar, song = 384, [(57, 60, 64), (53, 57, 60), (60, 64, 67), (55, 59, 62)]
+        def play(parts, clips, ch={0, 1}): return music.progression(music.chords(clips, parts, ch, 96))
+        block = [(i * bar, bar, k) for i, ks in enumerate(song) for k in ks]
+        self.assertEqual(play({(1, 0): block}, [(0, 1, 4 * bar, 0), (4 * bar, 1, 4 * bar, 0)]), ["9:m", "5:", "0:", "7:"])
+        self.assertEqual(play({(1, 0): block}, [(0, 1, 4 * bar, 0)]), [])                                            # never repeats
+        roots, rest = [(i * bar, bar, ks[0] - 12) for i, ks in enumerate(song)], [(i * bar, bar, k) for i, ks in enumerate(song) for k in ks[1:]]
+        for pats in ((1, 1), (1, 2)):      # split between two instruments, in one pattern or two
+            clips = [(t, p, 4 * bar, 0) for t in (0, 4 * bar) for p in set(pats)]
+            self.assertEqual(play({(pats[0], 0): rest, (pats[1], 1): roots}, clips), ["9:m", "5:", "0:", "7:"])
+        self.assertEqual(play({(1, 0): [(i * bar, bar, k) for i, k in enumerate((57, 60, 55, 57))]}, [(0, 1, 4 * bar, 0), (4 * bar, 1, 4 * bar, 0)]), [])   # single notes aren't chords
+        arp = [(i * bar + j * 96, 90, k) for i, ks in enumerate(song) for j, k in enumerate(ks)]
+        twice = [(0, 1, 4 * bar, 0), (4 * bar, 1, 4 * bar, 0)]
+        self.assertEqual(play({(1, 0): arp, (1, 1): roots}, twice), [])                                # a riff over a bass isn't chords
+        self.assertEqual(play({(1, 0): arp}, twice), [])                                          # a line on its own is a melody
+        self.assertEqual(play({(1, 0): arp, (1, 1): [(t, n, k - 24) for t, n, k in arp]}, twice), [])   # and so is one doubled by an 808
+        self.assertEqual([music.roman(int(r), q, 9) for r, q in (c.split(":") for c in ("9:m", "5:", "0:", "7:"))], ["i", "VI", "III", "VII"])
+        self.assertEqual([music.settle(t, ["9:m", "5:", "0:", "7:"], []) for t in (0, 5, 7)], [0, 0, 0])      # a wrong guess is put right
+        self.assertEqual([music.settle(t, ["9:m", "5:", "0:"], []) for t in (0, 5)], [0, 5])                    # fits both: trust the guess
         self.assertEqual(music.turn(["8:", "3:", "0:m"]), ["0:m", "8:", "3:"])
-        self.assertEqual(music.bassline([(0, 9, 36), (96, 9, 36), (192, 9, 44), (288, 9, 46)], 96), ["1", "b6", "b7"])
+        self.assertEqual(music.bassline([(0, 9, 36), (96, 9, 36), (192, 9, 44), (288, 9, 46)], 96), ["0", "8", "10"])
+        self.assertEqual(music.bassline([(0, 9, 36), (96, 9, 43)], 96), [])
         self.assertEqual([music.low_part(n) for n in ("808 - kansas", "WV_808_x", "808 Clap", "Sub Bass", "Substance", "Bass drum kick")], ["808", "808", None, "bass", None, None])
         self.assertEqual(music.roman(7, "", 0, major=True), "V")
     def test_tempo_ignores_empty_average(self):
@@ -105,7 +128,7 @@ class T(unittest.TestCase):
             for t in tempos: self.assertEqual(sum(lo <= t <= hi for lo, hi in b), 1)
     def test_template_contents_not_credited(self):
         def save(name, gens, smp, created): return dict(path=f"/x/{name}.flp", mtime=dt.datetime(2026, 2, 1).timestamp(), created=created, spent=.1, gens=[[g, "Maker"] for g in gens], fx=[], samples=smp,
-            notes=0, keys=[0] * 12, bpm=120, secs=0, channels=1, chords=[], bass=[], b808=[])
+            notes=0, keys=[0] * 12, bpm=120, secs=0, channels=1, chords=[], bass=[])
         stock = dict(save("fl", [], ["fl1.wav", "fl2.wav", "fl3.wav"], 30000), stock=True)   # FL's own sounds never count, even one left behind
         r = build([save("z", ["Synth"], ["fl1.wav", "Pattern 1 (consolidated).wav", "mine.wav"], 46001)], 2026, {}, [stock])
         self.assertEqual(r["samples"], [["mine.wav", 1]])

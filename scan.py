@@ -2,7 +2,7 @@
 import os, re, uuid, struct, json, datetime
 import music, places, rules
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-VERSION = 5  # raise when parse() changes, so old caches are read again
+VERSION = 10  # raise when parse() changes, so old caches are read again
 
 def walk(root, hi):
     """Every project last saved before `hi`."""
@@ -65,14 +65,14 @@ def templates():
 
 def parse(f):
     path, size, mtime = f
-    r = dict(v=VERSION, path=path, size=size, mtime=mtime, gens=[], fx=[], samples=[], notes=0, keys=[0]*12, bpm=None, created=None, spent=None, ver=None, title=None, channels=0, patterns=0, secs=0, chords=[], bass=[], b808=[])
+    r = dict(v=VERSION, path=path, size=size, mtime=mtime, gens=[], fx=[], samples=[], notes=0, keys=[0]*12, bpm=None, created=None, spent=None, ver=None, title=None, channels=0, patterns=0, secs=0, chords=[], bass=[])
     try:
         with open(path, "rb") as h: b = h.read()
         if b[:4] != b"FLhd": raise ValueError("not flp")
         p = 8 + struct.unpack_from("<I", b, 4)[0]
         if b[p:p+4] != b"FLdt": raise ValueError("no data")
         p += 8; n = len(b); mode = None; cur = None; major = 0; pats = set(); pat = ch = None
-        ppq = struct.unpack_from("<H", b, 12)[0]; kind, cname, plays, parts = {}, {}, [], {}
+        ppq = struct.unpack_from("<H", b, 12)[0]; kind, cname, plug, plays, parts = {}, {}, {}, [], {}
         def flush():
             nonlocal cur
             if cur and cur[0]: r["gens" if cur[2] == "ch" else "fx"].append([cur[0], cur[1]])
@@ -107,8 +107,10 @@ def parse(f):
             elif e == 233 and l: plays.append(d)
             elif e == 201:
                 flush(); nm = text(d); cur = [nm if nm and nm != "Fruity Wrapper" else None, None, mode or "ch"]
+                if ch is not None: plug[ch] = cur[0]
             elif e == 213 and cur and cur[0] is None:
                 nm, vd = wrapped(d); cur[0], cur[1] = nm, vd or "?"
+                if ch is not None: plug[ch] = nm
             elif e == 196 and l > 2:
                 r["samples"].append(text(d))
                 if ch is not None: cname.setdefault(ch, re.split(r"[\\/]", text(d))[-1])
@@ -119,18 +121,38 @@ def parse(f):
         flush(); r["patterns"] = len(pats); r["channels"] = sum(k != 5 for k in kind.values())  # 5 = automation
         for (_, c), ns in parts.items():
             r["notes"] += len(ns)
-            if len({k % 12 for _, _, k in ns}) >= 3:  # leave drums out of the key guess
-                for _, _, k in ns: r["keys"][k % 12] += 1
-            if x := music.chords(ns, ppq): r["chords"].append(x)
-            low = music.low_part(cname.get(c, ""))
-            if low and (x := music.bassline(ns, ppq)): r["b808" if low == "808" else "bass"].append(x)
-        ends = [0]
+        ends = [0]; tracks = []
         for d in plays:
             # clips grew from 32 to 60 to 88 bytes over the years, so measure them: each has 20480 at byte 4
             size = next((z for z in range(32, 257, 4) if len(d) % z == 0 and all(d[o + 4:o + 6] == b"\x00\x50" for o in range(0, len(d), z))), 0)
+            tracks.append([])
             for o in range(0, len(d), size) if size else ():
                 pos, base, item, ln = struct.unpack_from("<IHHI", d, o)
                 if item > base or kind.get(item) != 5: ends.append(pos + ln)
+                if item > base and not struct.unpack_from("<H", d, o + 18)[0] & 0x2000:   # a pattern that isn't muted
+                    skip = struct.unpack_from("<I", d, o + 24)[0]; tracks[-1].append((pos, item - base, ln, skip if skip < 1 << 30 else 0))
+        def drums(c): return re.search(rules.NOT_LOW, cname.get(c, ""), re.I) or re.search(rules.DRUM_PLUGINS, plug.get(c) or "", re.I)
+        pitches = {}
+        for (_, c), ns in parts.items(): pitches.setdefault(c, set()).update(k % 12 for _, _, k in ns)
+        tuned = {c for c, ks in pitches.items() if (len(ks) >= 3 or music.low_part(cname.get(c, ""))) and not drums(c)}
+        used = {q for t in tracks for _, q, _, _ in t}
+        for every in (False, True):     # the key comes from patterns in the playlist, or from all of them when those have too few notes
+            if sum(r["keys"]) >= rules.KEY_NOTES: break
+            r["keys"] = [0] * 12
+            for (q, _), ns in parts.items():
+                if (every or q in used) and len({k % 12 for _, _, k in ns}) >= 3:  # leave drums out of the key guess
+                    for _, _, k in ns: r["keys"][k % 12] += 1
+        song = max(tracks, key=len, default=[]); time = {}     # the fullest arrangement
+        for _, q, ln, _ in song: time[q] = time.get(q, 0) + ln
+        for (q, c), ns in sorted(parts.items(), key=lambda x: -time.get(x[0][0], 0)):     # most heard first, and only patterns that are used
+            if (q in time or not time) and c in tuned and music.low_part(cname.get(c, "")) and (x := music.bassline(ns, ppq)): r["bass"].append(x)
+        if tuned:
+            r["chords"] = music.progression(music.chords(song, parts, tuned, ppq))
+            if not r["chords"]:     # not laid out yet, or never repeated: the longest loop inside one pattern
+                for q in sorted({q for q, _ in parts}):
+                    end = max(a + n for (z, _), ns in parts.items() if z == q for a, n, _ in ns)
+                    x = music.progression(music.chords([(0, q, min(end, ppq * 4 * 64), 0)], parts, tuned, ppq), 1)
+                    if len(x) > len(r["chords"]): r["chords"] = x
         if r["bpm"]: r["secs"] = max(ends) / ppq * 60 / r["bpm"]
         if p != n: r["err"] = f"end {p}/{n}"
     except Exception as x: r["err"] = f"{type(x).__name__}: {x}"

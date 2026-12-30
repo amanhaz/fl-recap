@@ -23,7 +23,7 @@ def base(path):
     return re.sub(rules.SAVE_SUFFIX, "", n, flags=re.I).strip()
 
 def key_of(h):
-    if sum(h) < 24: return None
+    if sum(h) < rules.KEY_NOTES: return None
     def corr(a, b):
         ma, mb = sum(a) / 12, sum(b) / 12
         d = (sum((x - ma) ** 2 for x in a) * sum((y - mb) ** 2 for y in b)) ** .5
@@ -172,11 +172,11 @@ def build(saves, year, ids={}, templates=()):
 
     C = collections.Counter
     gens, fx, samples, keys, bpms = C(), C(), C(), C(), C()
-    vst_i, vst_fx, fl_i, fl_fx, makers, prog, moves, bass, kinds = C(), C(), C(), C(), C(), C(), C(), C(), collections.defaultdict(C)
+    vst_i, vst_fx, fl_i, fl_fx, makers, prog, bass, kinds = C(), C(), C(), C(), C(), C(), C(), collections.defaultdict(C)
     monthly = [C() for _ in range(12)]
     at_hour = [0] * 24     # how many projects were worked on during each hour of the day
-    tempo, bass_other, modes, loops = [C() for _ in SLOTS], C(), C(), []
-    projects, notes, started, audio, chorded = [], 0, 0, {}, 0
+    tempo, modes, loops = [C() for _ in SLOTS], C(), []
+    projects, notes, started, audio = [], 0, 0, {}
     for g, older, before in groups:
         last = g[-1]
         born = EPOCH + dt.timedelta(days=last["created"]) if last["created"] and 0 < last["created"] < 80000 else None
@@ -204,10 +204,7 @@ def build(saves, year, ids={}, templates=()):
         k0 = key_of(last["keys"]); tonic = NAMES.index(k0.split()[0]) if k0 else None
         if k0:
             modes[k0.split()[1]] += 1
-            if last["chords"]:
-                chorded += 1; loops.append(((tonic + 3) % 12 if k0.endswith("minor") else tonic, last["chords"]))
-        for src, dst in (("b808", bass), ("bass", bass_other)):
-            for x in {" ".join(b[:4]) for b in last[src] if len(set(b)) > 1}: dst[x] += 1
+            loops.append(((tonic + 3) % 12 if k0.endswith("minor") else tonic, last["chords"], last["bass"], projects[-1]))
         if last["bpm"] and (hours * 60 >= rules.TOUCHED_MINUTES or len({int(s["mtime"] // 600) for s in g}) >= 3):
             per = [set() for _ in SLOTS]
             for s in g: per[(dt.datetime.fromtimestamp(s["mtime"]).hour // 6 - 1) % 4].add((int(s["mtime"] // 600), round(s["bpm"] or last["bpm"])))
@@ -250,18 +247,17 @@ def build(saves, year, ids={}, templates=()):
     projects.sort(key=lambda p: (-p["hours"], -p["saves"], p["name"].lower()))
     named = [p for p in projects if p["name"] != "untitled"]
     major = modes["major"] > modes["minor"]        # write chords the way this person mostly works
-    for tonic, ch in loops:
-        home = (tonic + 9) % 12 if not major else tonic   # tonic is always the major one of the pair
-        seen, seen2 = set(), set()
-        for c in ch:
-            seq = music.loop([f"{(int(r) - home) % 12}:{music.triad(q)}" for r, q in (x.split(":") for x in c)])
-            if len(set(seq)) >= 3 and len(seq) <= 8: seen.add(" ".join(music.turn(seq)))
-            seen2 |= {" ".join(p) for p in zip(seq, seq[1:] + seq[:1]) if p[0] != p[1]}
-        for x in seen: prog[x] += 1
-        for x in seen2: moves[x] += 1
+    prog_by, bass_by = [], []      # one project each, for when no two projects share a loop
+    for tonic, ch, low, p in sorted(loops, key=lambda x: -x[3]["hours"]):
+        tonic = music.settle(tonic, ch, low); home = (tonic + 9) % 12 if not major else tonic   # tonic is always the major one of the pair
+        if ch:
+            x = " ".join(music.turn([f"{(int(r) - home) % 12}:{q}" for r, q in (x.split(":") for x in ch)])); prog[x] += 1
+            if p["name"] != "untitled": prog_by.append([p["name"], x])
+        found = list(dict.fromkeys(" ".join(music.NUM[int(n)] for n in music.turn([str((int(k) - home) % 12) for k in b])) for b in low))
+        for x in found: bass[x] += 1
+        if found and p["name"] != "untitled": bass_by.append([p["name"], found[0]])
     bands = tempo_bands(sum(tempo, C()))
     heat = [[sum(n for b, n in t.items() if lo <= b <= hi) for lo, hi in bands] for t in tempo]
-    is808 = sum(bass.values()) >= 3 or not bass_other
     timed = [p["hours"] for p in projects if p["hours"] * 60 >= 1]
     laid = [p["secs"] for p in projects if p["secs"] >= 1]
     songs = [s for s in laid if s >= 60]
@@ -271,7 +267,7 @@ def build(saves, year, ids={}, templates=()):
         vst_i=top(vst_i), vst_fx=top(vst_fx), fl_i=top(fl_i), fl_fx=top(fl_fx), makers=top(makers, 3),
         kinds=[[k, *kinds[k].most_common(1)[0]] for k in rules.SAMPLE_KINDS if kinds[k]],
         heat=heat, bands=bands, from_template=from_template, major=major, slots=[s for s, _ in SLOTS], slot_bpm=[t.most_common(1)[0][0] if t else None for t in tempo],
-        prog=chordlist(prog, major), moves=chordlist(moves, major), chord_projects=chorded, tempo=tempo_facts(tempo), bass=top(bass if is808 else bass_other), is808=is808, laid=len(laid), songs=len(songs), song_secs=round(sum(songs) / len(songs)) if songs else 0,
+        prog=chordlist(prog, major), prog_by=[[n, *chordlist({x: 1}, major)[0][::2]] for n, x in prog_by[:10]], tempo=tempo_facts(tempo), bass=top(bass), bass_by=bass_by[:10], laid=len(laid), songs=len(songs), song_secs=round(sum(songs) / len(songs)) if songs else 0,
         mid_secs=round(statistics.median(songs)) if songs else 0, longest_song=dict(name=(p := max(projects, key=lambda p: p["secs"]))["name"], n=round(p["secs"])),
         most_channels=most("channels"), most_synths=most("synths"), most_notes=most("notes"),
         quick=sum(p["days"] == 1 for p in projects), _audio=[dict(audio[p["id"]], name=p["name"]) for p in named[:40] if p["secs"] >= 15])

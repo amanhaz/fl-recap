@@ -21,7 +21,7 @@ Pick your project folders, press "Make my recap", and it opens in your browser. 
 - Your year as a step sequencer you can play
 - Hours of making music, month by month
 - Your top 10 projects, VSTs, stock plugins and samples
-- Your tempos, keys, chords and 808 patterns, with sound
+- Your tempos, keys, chords and basslines, with sound
 - Your busiest hour, longest streak and most ridiculous channel rack
 - Your own exported songs playing in the background
 - A picture to share
@@ -73,16 +73,16 @@ For more folders, add a line for each under `volumes` in `docker-compose.yml`. F
 - **Plugins and samples** are counted once per project, from its latest save. The recap works out which template a project started from, FL's or your own, and doesn't count what the template loaded. Bounces and recordings aren't counted as samples.
 - **Tempo** is never averaged into one number, because someone who works at 100 and 150 would look like they make 125 BPM house. You see your real peaks instead. Projects you worked on for under 20 minutes are left out, so FL's default tempo doesn't win. The tempo ranges adjust to the ones you use.
 - **Song length** is where the last clip in the playlist ends, ignoring automation. Only projects of a minute or more count as songs.
-- **Key** is a guess from the notes in your piano roll. Keys like C major and A minor use the same notes, so they're shown together.
-- **Chord progressions** are found in the piano roll, so chords inside audio loops aren't seen. The same loop started on a different chord counts as the same progression. They're written in major or minor, whichever you use more.
-- **808 patterns** come from channels or samples with 808 in the name. If you hardly use 808s you get your basslines instead.
+- **Key** is a guess from the notes in your piano roll. Patterns that aren't in the playlist are left out, unless the ones that are have too few notes to tell. Keys like C major and A minor use the same notes, so they're shown together.
+- **Chord progressions** come from everything playing together in each half bar of your playlist: chords, melody and bass, but not drums or audio. At least three different notes have to sound at once, so a melody or a riff over a bass note doesn't count as chords. The recap shows the loop of three or more chords that fills most of the song. Sevenths and other extra notes are left out, and the same loop started on a different chord counts as the same progression. They're written in major or minor, whichever you use more.
+- **Basslines** come from channels or samples with 808, sub or bass in the name, and need at least three different notes. The numbers are steps from your song's home note, so they depend on the key guess.
 
 </details>
 
 <details>
 <summary>Change it or build it</summary>
 
-Every pattern and lookup table is in `rules.py`: how samples are sorted into kicks, snares and 808s, which channels count as bass, chord shapes, name clean-up and time limits. Change them if you name things differently.
+Every pattern and lookup table is in `rules.py`: how samples are sorted into kicks, snares and 808s, which channels count as bass, name clean-up and time limits. Change them if you name things differently.
 
 Run the tests with `python test_recap.py`. To build the app, run `pip install pyinstaller pillow`, then `python make_app.py`. Pushing a tag like `v1.0.0` makes GitHub build the Windows and Mac apps and add them to a release.
 

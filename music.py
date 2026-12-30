@@ -1,4 +1,4 @@
-"""Names chords and finds the loops in chord and 808 parts."""
+"""Works out the chords all instruments play together, and finds the loops in chords and basslines."""
 import re
 import rules
 DEG = ["I","bII","II","III","#III","IV","bV","V","VI","#VI","VII","#VII"]  # in a minor key
@@ -8,15 +8,6 @@ def low_part(name):
     """'808', 'bass' or None, from a channel or sample name."""
     if re.search(rules.NOT_LOW, name, re.I): return None
     return next((k for k, rx in rules.LOW_PARTS.items() if re.search(rx, name, re.I)), None)
-
-def chord(pitches):
-    """(root, quality) of a set of MIDI notes, preferring the lowest note as root."""
-    low, pcs = min(pitches) % 12, {p % 12 for p in pitches}
-    for root in [low] + sorted(pcs - {low}):
-        shape = tuple(sorted((p - root) % 12 for p in pcs))
-        q = rules.CHORDS.get(shape)
-        if q is not None and not (root != low and q.startswith("sus")): return root, q
-    return None
 
 def roman(root, q, key, major=False):
     n = (DEG_MAJOR if major else DEG)[(root - key) % 12]
@@ -46,28 +37,81 @@ def onsets(notes, ppq):
         else: out.append((pos, [k]))
     return out
 
-def chords(notes, ppq):
-    got = []
-    for _, ks in onsets(notes, ppq):
-        if len({k % 12 for k in ks}) >= 3 and (c := chord(ks)): got.append(f"{c[0]}:{c[1]}")
-    out = loop(got)
-    if len(set(out)) > 1: return out
-    end = max(p + n for p, n, _ in notes)
-    if end > ppq * 4 * 64: return []
-    for bar in (ppq * 4, ppq * 2):                                   # held or arpeggiated: everything sounding in a bar
-        got = []
-        for t in range(0, end, bar):
-            ks = {k for p, n, k in notes if p < t + bar and max(p + n, p + 1) > t + ppq / 8}
-            if len({k % 12 for k in ks}) >= 3 and (c := chord(ks)): got.append(f"{c[0]}:{c[1]}")
-        out = loop(got)
-        if len(set(out)) > 1: return out
-    return []
+def heard(clips, parts, channels, ppq):
+    """For every half bar of the song, how long each of the 12 notes sounds and which notes are low, with all instruments together,
+    and how much of it has a full chord sounding at once.
+    `clips` are (position, pattern, length, start inside the pattern)."""
+    half = ppq * 2; out, spans = {}, {}
+    notes = {}
+    for (pat, c), ns in parts.items():
+        if c in channels: notes.setdefault(pat, []).extend(ns)
+    for pos, pat, length, skip in clips:
+        for at, ln, k in notes.get(pat, ()):
+            a = max(at - skip, 0); b = min(at - skip + max(ln, ppq // 2), length)
+            if b <= a: continue
+            a += pos; b += pos
+            for i in range(a // half, (b - 1) // half + 1):
+                t = min(b, (i + 1) * half) - max(a, i * half)
+                if t < ppq / 4: continue   # a note that only just spills over
+                w, low = out.setdefault(i, ([0] * 12, {})); w[k % 12] += t; low[k] = low.get(k, 0) + t
+                spans.setdefault(i, []).append((max(a, i * half), min(b, a + max(ln, ppq // 4), (i + 1) * half), k % 12))
+    return [(*out[i], *together(spans[i])) if i in out else None for i in range(max(out) + 1)] if out else []
 
-def triad(q):
-    """Plain major, minor, dim or aug, so C7 and Cmaj9 count as the same step."""
-    return "m" if q.startswith("m") and not q.startswith("maj") else q[:3] if q.startswith(("dim", "aug")) else ""
+def together(spans):
+    """(time with three or more different notes at once, time with any)"""
+    edges = sorted({t for a, b, _ in spans for t in (a, b)}); full = any_ = 0
+    for a, b in zip(edges, edges[1:]):
+        n = len({k for x, y, k in spans if x <= a and y >= b}); full += (b - a) * (n > 2); any_ += (b - a) * (n > 0)
+    return full, any_
+
+def name(w, low, full, any_):
+    """(score, chord) that explains the most of what sounds. A melody, or a riff over a bass note, isn't chords. A chord needs its third, and its fifth unless the lowest note is its root."""
+    total = sum(w)
+    if not total or full < any_ * .25: return 0, None
+    bass = min(low) % 12; best = 0, None
+    for r in range(12):
+        for q, third, fifth in (("", 4, 7), ("m", 3, 7), ("dim", 3, 6)):
+            a, b, c = w[r], w[(r + third) % 12], w[(r + fifth) % 12]
+            if min(a, b) < total * .06 or (c < total * .06 and bass != r): continue
+            s = (a + b + c - .7 * (total - a - b - c)) / total + .1 * a / total + .25 * (bass == r) - .1 * (q == "dim")
+            if s > best[0]: best = s, f"{r}:{q}"
+    return best
+
+def chords(clips, parts, channels, ppq):
+    """The chord in each half bar, or None. It only changes inside a bar when that fits clearly better."""
+    halves = heard(clips, parts, channels, ppq); out = []; halves += [None] * (len(halves) % 2)
+    for x, y in zip(halves[::2], halves[1::2]):
+        (sx, cx), (sy, cy) = (name(*h) if h else (0, None) for h in (x, y))
+        if x and y:
+            both = {k: x[1].get(k, 0) + y[1].get(k, 0) for k in {*x[1], *y[1]}}; s, c = name([a + b for a, b in zip(x[0], y[0])], both, x[2] + y[2], x[3] + y[3])
+        else: s, c = max((sx, cx), (sy, cy), key=lambda v: v[0])
+        out += [cx, cy] if cx and cy and cx != cy and (sx + sy) / 2 > s + .15 else [c, c]
+    return out
+
+def progression(seq, least=2):
+    """The chords of the loop that fills most of the song: 2, 4 or 8 bars, at least 3 different chords, heard `least` times."""
+    best = 0, None
+    for size in (4, 8, 16):
+        seen = {}
+        for i in range(0, len(seq) - size + 1, size):
+            c = tuple(seq[i:i + size])
+            if None not in c and len(set(c)) >= 3: seen.setdefault(min(c[j:] + c[:j] for j in range(size)), []).append(c)
+        for same in seen.values():
+            if len(same) >= least and len(same) * size > best[0] * 1.3: best = len(same) * size, same[0]
+    if not best[1]: return []
+    out = loop(best[1])
+    return out if len(out) <= 8 and len(set(out)) >= 3 else []
+
+def settle(tonic, chords, basslines):
+    """The major key these loops fit, which is the guessed one unless another fits better. Keys nearest to the guess win ties."""
+    scale = {0: "", 2: "m", 4: "m", 5: "", 7: "", 9: "m", 11: "dim"}
+    def fits(t):
+        n = sum(scale.get((int(r) - t) % 12) == q for r, q in (c.split(":") for c in chords))
+        return n * 3 + (sum((int(k) - t) % 12 in scale for b in basslines for k in b) / sum(map(len, basslines)) if basslines else 0) * (2 if chords else 1)
+    def far(t): n = (t - tonic) * 7 % 12; return min(n, 12 - n)   # steps on the circle of fifths
+    return max(range(12), key=lambda t: (round(fits(t), 6), -far(t), -t))
 
 def bassline(notes, ppq):
-    seq = [min(ks) for _, ks in onsets(notes, ppq)]
-    out = loop([NUM[(k - seq[0]) % 12] for k in seq]) if seq else []
-    return out if len(out) > 1 else []
+    """The loop a bass part plays, as notes from 0 (C) to 11 (B)."""
+    out = loop([str(min(ks) % 12) for _, ks in onsets(notes, ppq)])
+    return out if len(set(out)) > 2 and len(out) <= 8 else []
