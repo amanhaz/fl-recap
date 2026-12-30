@@ -30,6 +30,11 @@ def key_of(h):
         return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / d if d else 0
     return max((corr(h[t:] + h[:t], prof), f"{NAMES[t]} {m}") for t in range(12) for prof, m in ((MAJ, "major"), (MIN, "minor")))[1]
 
+def both_names(key):
+    """'A minor' -> 'Cmaj / Amin'. The two use the same notes, so show both."""
+    t, mode = key.split(); t = (NAMES.index(t) + (3 if mode == "minor" else 0)) % 12
+    return f"{NAMES[t]}maj / {NAMES[(t + 9) % 12]}min"
+
 def top(counter, n=10): return [list(x) for x in sorted(counter.items(), key=lambda x: (-x[1], x[0].lower()))[:n]]
 
 def clean(name, ids):
@@ -216,7 +221,7 @@ def build(saves, year, ids={}, templates=()):
         for k, n in added: {"gens": gens, "fx": fx, "smp": samples}[k][n] += 1
         for k, n in added:
             if k == "smp" and (kd := kind(n)): kinds[kd][n] += 1
-        if k := key_of(last["keys"]): keys[k] += 1
+        if k := key_of(last["keys"]): keys[both_names(k)] += 1
 
     # sessions from save times
     sessions, a = [], None

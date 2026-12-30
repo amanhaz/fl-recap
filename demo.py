@@ -23,6 +23,6 @@ def demo(year):
         gens=[["Serum", 51], ["FLEX", 44], ["Vital", 30], ["Sytrus", 17], ["3x Osc", 12]],
         fx=[["Fruity Limiter", 80], ["Fruity Parametric EQ 2", 74], ["Fruity Reeverb 2", 52], ["OTT", 47], ["Gross Beat", 21]],
         n_plugins=64, samples=[["dusty kick 04.wav", 38], ["snap layered.wav", 29], ["open hat bright.wav", 27], ["vinyl loop.wav", 14], ["sub C.wav", 11], ["wide clap.wav", 10], ["rim dry.wav", 9], ["tape stop fx.wav", 7], ["rain field rec.wav", 6], ["shaker loop 90.wav", 5]], n_samples=812,
-        keys=[["F minor", 14], ["A minor", 11], ["C# minor", 8], ["G minor", 7], ["D minor", 6], ["E minor", 5], ["C major", 4], ["B minor", 4], ["F# minor", 3], ["A# minor", 2]], bpms=[["140", 22], ["150", 17], ["128", 12]], notes=18342,
+        keys=[["G#maj / Fmin", 14], ["Cmaj / Amin", 11], ["Emaj / C#min", 8], ["A#maj / Gmin", 7], ["Fmaj / Dmin", 6], ["Gmaj / Emin", 5], ["Dmaj / Bmin", 4], ["Amaj / F#min", 3], ["C#maj / A#min", 2]], bpms=[["140", 22], ["150", 17], ["128", 12]], notes=18342,
         hour=[60, 44, 25, 9, 3, 1, 0, 0, 2, 5, 9, 12, 15, 18, 22, 26, 31, 34, 38, 47, 63, 80, 92, 78], at_hour=[31, 24, 15, 6, 2, 1, 0, 0, 2, 4, 6, 8, 10, 12, 14, 16, 19, 20, 23, 27, 33, 38, 41, 37], wday=[90, 84, 99, 101, 130, 160, 142],
         days=days, streak=13, streak_end=f"{year}-08-15", longest=6.5, longest_day=f"{year}-11-21")

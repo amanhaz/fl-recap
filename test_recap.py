@@ -78,6 +78,9 @@ class T(unittest.TestCase):
         self.assertEqual(base("/a/beat (autosaved on 12-25-2026 at 6h09).flp"), "beat")
         self.assertEqual(clean("TyrellN6(x64)", {}), "TyrellN6")
         self.assertEqual(key_of([20, 0, 8, 12, 0, 10, 0, 16, 6, 0, 8, 0]), "C minor")
+    def test_both_key_names(self):
+        from stats import both_names
+        self.assertEqual([both_names(k) for k in ("A minor", "C major", "F minor", "A# major")], ["Cmaj / Amin", "Cmaj / Amin", "G#maj / Fmin", "A#maj / Gmin"])
     def test_music(self):
         self.assertEqual(music.loop("a a b c d a b c d a b".split()), list("abcd"))
         self.assertEqual(music.loop("a b c a".split()), list("abc"))

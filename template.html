@@ -130,7 +130,7 @@ if(D.tempo){const t=D.tempo,p=t.peaks;
  <div class="heat" style="--n:${D.bands.length}"><span></span>${D.bands.map(b=>`<span>${bn(b)}</span>`).join('')}${D.heat.map((r,i)=>{const s=r.reduce((a,b)=>a+b,0),m=Math.max(...D.heat.map(q=>Math.max(...q)/(q.reduce((a,b)=>a+b,0)||1)));return`<span class="r">${D.slots[i]}</span>${r.map((v,j)=>`<i style="--o:${s?(v/s/m).toFixed(2):0}" title="${D.slots[i]}, ${bn(D.bands[j])} BPM: ${s?Math.round(v/s*100):0}%"></i>`).join('')}`}).join('')}</div>`)}
 if(D.keys.length)add('#ff8fbd',`<div class="txt"><h1>${esc(D.keys[0][0])}, most of all</h1><p>You put down ${pl(D.notes,'note')} this year.</p></div>${clips(D.keys,inP)}`);
 {const full=D.prog.length&&D.prog[0][1]>1,c=full?D.prog:D.moves;if(c.length)add('#6db4ff',`<div class="txt"><h1>${esc(c[0][0])}</h1><p>Your favourite chord ${full?'progression':'change'}.</p><button class="btn hear" data-h="c">Hear it</button></div>${clips(c,inP)}`);if(c.length)S[S.length-1].chords=c[0][2]}
-if(D.bass.length)add('#ff8347',`<div class="txt"><h1>Your ${D.is808?'808s':'basslines'} go ${esc(D.bass[0][0])}</h1><p>Your favourite ${D.is808?'808':'bass'} pattern.</p><button class="btn hear" data-h="b">Hear it</button></div>${clips(D.bass,inP)}`);
+if(D.bass.length)add('#ff8347',`<div class="txt"><h1>Your basslines go ${esc(D.bass[0][0])}</h1><p>Your favourite bass pattern.</p><button class="btn hear" data-h="b">Hear it</button></div>${clips(D.bass,inP)}`);
 add('#d5dce8',`<div class="txt"><h1><span class="n">${num(D.streak)}</span> day${D.streak==1?'':'s'} in a row</h1><p>${D.streak_live?"And you're still on it.":`Your longest streak, up to ${date(D.streak_end)}.`}${D.longest>=.5?` Your longest session was ${D.longest} hours.`:''}</p></div>`);
 add('#ffd02e',`<div id="end"><canvas width="1080" height="1920" role="img" aria-label="Summary of your ${D.year}"></canvas><div class="txt"><h1>That's your ${D.year}</h1><p>Save it and show it off.</p><div class="acts"><button class="btn" id="save">Save picture</button>${PB}</div></div></div>`);
 
@@ -176,7 +176,7 @@ addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.a
 /* January to March are drums, the other months climb a pentatonic scale in your top key */
 $('#song').onclick=()=>{muted=!muted;music()};
 let ac,timer,step,out,hear=[];
-const KEY=D.keys.length?D.keys[0][0].split(' '):['C','minor'];
+const KEY=D.keys.length?(([a,b])=>D.major?[a,'major']:[b,'minor'])(D.keys[0][0].replace(/maj|min/g,'').split(' / ')):['C','minor'];
 const ROOT=48+['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].indexOf(KEY[0]);
 const SC=KEY[1]=='major'?[0,2,4,7,9]:[0,3,5,7,10];
 function hit(c,t){const g=ac.createGain();g.connect(out);
