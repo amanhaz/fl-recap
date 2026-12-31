@@ -177,7 +177,7 @@ def created(path):
             p += l
     except (OSError, IndexError, ValueError, struct.error): return None
 
-def scan(roots, year, cache, log=print):
+def scan(roots, year, cache, log=print, progress=lambda part, text=None: None):
     """Parsed saves from `year`, and older ones of the same projects, to tell which hours are new. A save copied into several folders counts once."""
     lo, hi = (datetime.datetime(y, 1, 1).timestamp() for y in (year, year + 1))
     with ThreadPoolExecutor(8) as ex: files = [f for l in ex.map(lambda r: walk(r, hi), roots) for f in l]
@@ -198,14 +198,20 @@ def scan(roots, year, cache, log=print):
     todo = [f for f in uniq.values() if f not in old]
     log(f"Found {len(uniq)} saves from {year}. Reading {len(todo)} new ones...")
     done = [old[f] for f in uniq.values() if f in old]
-    def read(todo):
+    def read(todo, a, b, what):     # moves the loading bar from a to b
         if not todo: return []
-        with ProcessPoolExecutor(min(6, os.cpu_count() or 2)) as ex: return list(ex.map(parse, todo, chunksize=16))
-    done += read(todo)
+        out = []
+        with ProcessPoolExecutor(min(6, os.cpu_count() or 2)) as ex:
+            for r in ex.map(parse, todo, chunksize=16):
+                out.append(r)
+                if len(out) % 16 == 0 or len(out) == len(todo): progress(a + (b - a) * len(out) / len(todo), f"Read {len(out):,} of {len(todo):,} {what}")
+        return out
+    done += read(todo, 0, .85, "saves")
+    progress(.85, "Checking older projects...")
     stamps = {r["created"] for r in done if r["created"]}
     with ThreadPoolExecutor(8) as ex: born = list(ex.map(lambda f: created(f[0]), older.values()))
     same = [f for f, c in zip(older.values(), born) if c in stamps]
-    done += [old[f] for f in same if f in old] + [r for r in read([f for f in same if f not in old]) if "err" not in r]
+    done += [old[f] for f in same if f in old] + [r for r in read([f for f in same if f not in old], .9, .97, "older saves") if "err" not in r]
     with open(cache + ".tmp", "w", encoding="utf-8") as h:
         for r in done: h.write(json.dumps(r) + "\n")
     os.replace(cache + ".tmp", cache)

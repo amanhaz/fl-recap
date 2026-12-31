@@ -69,7 +69,10 @@ footer .btn[disabled]{visibility:hidden}
 canvas{height:min(76vh,800px);display:block}
 .acts{display:flex;flex-wrap:wrap;gap:4px}
 dialog{margin:auto;border:0;padding:24px;width:min(92vw,400px);max-height:94vh;overflow:auto;background:#fff;color:#000}dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog svg{display:block;width:100%}dialog>div{display:grid;gap:14px}dialog p{font-size:1.05rem}#pass{font-size:1.7rem;font-weight:600;line-height:1.1}#pass:empty{display:none}#link{overflow-wrap:anywhere;font-weight:600}dialog .btn:hover{background:#ffd02e}
+dialog svg{display:block;width:100%}dialog>div{display:grid;gap:14px}dialog p{font-size:1.05rem}#pass{font-size:1.7rem;font-weight:600;line-height:1.1}#pass:empty{display:none}#link{overflow-wrap:anywhere;font-weight:600}dialog .btn:hover{background:#ffd02e}dialog [hidden]{display:none}
+#close{font:400 2rem/1 var(--face);width:44px;height:44px;margin:-14px 0 6px -14px;padding:0;border:0;background:none;color:#000;cursor:pointer}#close:hover{background:#ffd02e}
+.load{height:16px;background:rgba(0,0,0,.14);overflow:hidden}.load i{display:block;height:100%;width:0;background:#000;transition:width .4s linear}
+.load.wait i{width:30%;animation:slide 1.3s ease-in-out infinite alternate}@keyframes slide{to{transform:translateX(233.4%)}}@media(prefers-reduced-motion:reduce){.load.wait i{width:100%;opacity:.35;animation:none}}
 @media(max-width:700px){section>.rack{flex:0 1 calc(42vh + 22px);grid-template-rows:repeat(12,minmax(10px,1fr))}.rack .ch{align-items:stretch}.rack .ch i{height:auto}.rack .ch span{line-height:1;align-self:center}
  section{gap:clamp(12px,2.6vh,24px)}.txt{gap:10px}h1{font-size:3.1rem}h1.long{font-size:2.3rem}
  .kinds{grid-template-columns:1fr 1fr 1fr;font-size:.92rem;line-height:1.3;gap:8px 12px}.mon u{display:none}
@@ -95,8 +98,8 @@ dialog svg{display:block;width:100%}dialog>div{display:grid;gap:14px}dialog p{fo
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}@keyframes wide{from{transform:scaleX(0)}}@keyframes tall{from{transform:scaleY(0)}}@keyframes pop{from{opacity:0}}
 </style></head><body>
 <nav aria-label="Slides"></nav><main></main>
-<footer><button class="btn" id="back">Back</button><button class="btn" id="song"></button><button class="btn" id="next">Next</button></footer><dialog aria-label="View on your phone"><div><svg viewBox="0 0 45 45" role="img" aria-label="QR code that opens your recap" shape-rendering="crispEdges"><path/></svg>
-<p id="say"></p><p id="pass"></p><p id="link"></p><div class="acts"><button class="btn" id="close">Close</button></div></div></dialog><audio id="a0" loop></audio><audio id="a1" loop></audio>
+<footer><button class="btn" id="back">Back</button><button class="btn" id="song"></button><button class="btn" id="next">Next</button></footer><dialog aria-label="View on your phone"><button id="close" aria-label="Close">×</button><div><svg viewBox="0 0 45 45" role="img" aria-label="QR code that opens your recap" shape-rendering="crispEdges"><path/></svg>
+<p id="say"></p><p id="pass"></p><p id="link"></p><div class="load wait" role="progressbar" aria-label="Making the link"><i></i></div><div class="acts"><button class="btn" id="yes">Make the link</button></div></div></dialog><audio id="a0" loop></audio><audio id="a1" loop></audio>
 <script>
 const D=/*DATA*/null,APP=/*APP*/null;
 const PB=APP?'<button class="btn phone">View on your phone</button>':'';
@@ -225,12 +228,14 @@ $('#save').onclick=()=>cv.toBlob(b=>{const a=document.createElement('a');a.href=
 /* the app stays open while this page is, so a phone can load the recap from it */
 if(APP){const api=(p,o)=>fetch(p,{method:'POST',headers:{'X-Token':APP},body:'{}',...o}).then(r=>r.ok?r.json():Promise.reject()),here=()=>api('/status').catch(()=>{}),dg=$('dialog');
  here();setInterval(here,20000);addEventListener('pageshow',here);addEventListener('pagehide',()=>{api('/bye',{keepalive:true}).catch(()=>{})});
- const show=(say,c)=>{$('#say').textContent=say;$('#link').textContent=c?c.link:'';$('#pass').textContent=c&&c.password||'';$('dialog svg').style.display=c?'':'none';
+ const show=(say,c,ask,wait)=>{$('#yes').hidden=!ask;$('#yes').textContent=ask||'';$('dialog .load').hidden=!wait;$('#say').textContent=say;$('#link').textContent=c?c.link:'';$('#pass').textContent=c&&c.password||'';$('dialog svg').style.display=c?'':'none';
   if(c)$('dialog path').setAttribute('d',c.rows.map((r,y)=>[...r].map((v,x)=>v=='1'?`M${x+4} ${y+4}h1v1h-1z`:'').join('')).join(''))};
- let ask=0;dg.addEventListener('close',()=>ask++);
- document.querySelectorAll('.phone').forEach(b=>b.onclick=async()=>{const me=++ask;show('Making a public link to your recap and its songs, through Cloudflare or localtunnel. The first time takes a little longer.');dg.showModal();let r;
+ let ask=0,agreed=false;dg.addEventListener('close',()=>ask++);
+ const link=async()=>{const me=++ask;agreed=true;show('Making your link. It can take up to a minute.',null,'',true);let r;
   try{r=await api('/phone')}catch{r={error:'FL Recap has stopped running. Open it again.'}}
-  if(me==ask)r.error?show(r.error):show(`Scan with your phone's camera. Anyone with this link can see your recap until you close it here.${r.password?' Your phone will ask for this password:':''}`,r)});
+  if(me==ask)r.error?show(r.error,null,'Try again'):show(`Scan with your phone's camera. Anyone with this link can see your recap until you close it here.${r.password?' Your phone will ask for this password:':''}`,r)};
+ document.querySelectorAll('.phone').forEach(b=>b.onclick=()=>{dg.showModal();agreed?link():show('This makes a public link to your recap and its songs, through Cloudflare or localtunnel. Anyone with the link can open it until you close your recap here. Making it can take up to a minute.',null,'Make the link')});
+ $('#yes').onclick=link;
  $('#close').onclick=()=>dg.close()}
 const start=parseInt(location.hash.slice(1));go(start?start-1:0);
 </script></body></html>

@@ -38,13 +38,14 @@ def use_timezone(name):
         os.environ["TZ"] = name; time.tzset()
 
 def run(make, Problem, year, show, serve=None):
-    token, state, lock = secrets.token_urlsafe(16), {"text": ""}, threading.Lock()
+    token, state, lock = secrets.token_urlsafe(16), {"text": "", "part": None}, threading.Lock()
     base, recap = "" if serve else "/" + token, {"html": None, "songs": []}
     home = base or "/"
     seen, made, net, closed = [time.time()], [], [], []
     def used():   # a phone keeps the app open, but not once the recap is closed on the computer
         if not closed: seen[0] = time.time()
     def log(s): state["text"] = s; print(s, flush=True)
+    def progress(part, text=None): state.update(part=round(part, 3), text=text or state["text"])
 
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -86,8 +87,9 @@ def run(make, Problem, year, show, serve=None):
             if self.path != "/make": return self.send_error(404)
             with lock:
                 try:
+                    state.update(text="Looking for projects...", part=None)
                     if serve: use_timezone(body.get("zone"))
-                    page = make(body["folders"], int(body["year"]), log)
+                    page = make(body["folders"], int(body["year"]), log, progress)
                     SAVED.write_text(json.dumps(body["folders"]), encoding="utf-8")
                 except Problem as e: return self.reply({"error": str(e)})
                 except Exception as e:

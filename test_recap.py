@@ -44,7 +44,8 @@ class T(unittest.TestCase):
         self.put("old.flp", flp(dt.datetime(2020, 1, 1), 9), dt.datetime(2020, 1, 1))
         self.put("broken.flp", b"nope", dt.datetime(2026, 5, 1))
         os.mkdir(os.path.join(self.d, "out")); cache = os.path.join(self.d, "out", "c.jsonl")
-        saves = scan([self.d], 2026, cache, log=lambda s: None)
+        bar = []; saves = scan([self.d], 2026, cache, log=lambda s: None, progress=lambda part, text=None: bar.append(part))
+        self.assertEqual((bar, bar[-1] <= 1), (sorted(bar), True))     # the loading bar only moves forward
         self.assertEqual(len(saves), 3)
         self.assertEqual(sum("err" in s for s in saves), 1)
         self.assertEqual(len(scan([self.d], 2026, cache, log=lambda s: None)), 3)
