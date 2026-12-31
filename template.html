@@ -234,7 +234,7 @@ if(APP){const api=(p,o)=>fetch(p,{method:'POST',headers:{'X-Token':APP},body:'{}
  const link=async()=>{const me=++ask;agreed=true;show('Making your link. It can take up to a minute.',null,'',true);let r;
   try{r=await api('/phone')}catch{r={error:'FL Recap has stopped running. Open it again.'}}
   if(me==ask)r.error?show(r.error,null,'Try again'):show(`Scan with your phone's camera. Anyone with this link can see your recap until you close it here.${r.password?' Your phone will ask for this password:':''}`,r)};
- document.querySelectorAll('.phone').forEach(b=>b.onclick=()=>{dg.showModal();agreed?link():show('This makes a public link to your recap and its songs, through Cloudflare or localtunnel. Anyone with the link can open it until you close your recap here. Making it can take up to a minute.',null,'Make the link')});
+ document.querySelectorAll('.phone').forEach(b=>b.onclick=()=>{dg.showModal();agreed?link():show("This makes a link to your recap and its songs, using Cloudflare or localtunnel. You can share it with anyone, and they'll be able to open your recap too, as long as it's open on your computer. Making the link can take up to a minute.",null,'Make the link')});
  $('#yes').onclick=link;
  $('#close').onclick=()=>dg.close()}
 const start=parseInt(location.hash.slice(1));go(start?start-1:0);
