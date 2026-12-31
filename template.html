@@ -70,7 +70,7 @@ canvas{height:min(76vh,800px);display:block}
 .acts{display:flex;flex-wrap:wrap;gap:4px}
 dialog{margin:auto;border:0;padding:24px;width:min(92vw,400px);max-height:94vh;overflow:auto;background:#fff;color:#000}dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog svg{display:block;width:100%}dialog>div{display:grid;gap:14px}dialog p{font-size:1.05rem}#pass{font-size:1.7rem;font-weight:600;line-height:1.1}#pass:empty{display:none}#link{overflow-wrap:anywhere;font-weight:600}dialog .btn:hover{background:#ffd02e}dialog [hidden]{display:none}
-#close{font:400 2rem/1 var(--face);width:44px;height:44px;margin:-14px 0 6px -14px;padding:0;border:0;background:none;color:#000;cursor:pointer}#close:hover{background:#ffd02e}
+#close{font:400 2rem/1 var(--face);display:block;width:44px;height:44px;margin:-12px -12px 14px auto;padding:0;border:0;background:none;color:#000;cursor:pointer}#close:hover{background:#ffd02e}
 .load{height:16px;background:rgba(0,0,0,.14);overflow:hidden}.load i{display:block;height:100%;width:0;background:#000;transition:width .4s linear}
 .load.wait i{width:30%;animation:slide 1.3s ease-in-out infinite alternate}@keyframes slide{to{transform:translateX(233.4%)}}@media(prefers-reduced-motion:reduce){.load.wait i{width:100%;opacity:.35;animation:none}}
 @media(max-width:700px){section>.rack{flex:0 1 calc(42vh + 22px);grid-template-rows:repeat(12,minmax(10px,1fr))}.rack .ch{align-items:stretch}.rack .ch i{height:auto}.rack .ch span{line-height:1;align-self:center}
