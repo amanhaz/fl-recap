@@ -33,16 +33,16 @@ def write(data, name):
     page.write_text(html.replace("/*DATA*/null", json.dumps(data).replace("<", "\\u003c")), encoding="utf-8")
     return page
 
-def make(folders, year, log=print):
+def make(folders, year, log=print, progress=lambda part, text=None: None):
     folders = [os.path.abspath(os.path.expanduser(os.path.expandvars(f))) for f in folders]
     if not folders: raise Problem("Add at least one folder.")
     if missing := [f for f in folders if not os.path.isdir(f)]: raise Problem("These folders don't exist:\n" + "\n".join(missing))
     folders = [f for i, f in enumerate(folders) if not any(places.inside(f, g) and (f != g or j < i) for j, g in enumerate(folders) if j != i)]
     OUT.mkdir(parents=True, exist_ok=True)
     log("Looking for projects...")
-    saves = scan(folders, year, str(OUT / f"cache-{year}.jsonl"), log)
+    saves = scan(folders, year, str(OUT / f"cache-{year}.jsonl"), log, progress)
     if bad := sum("err" in s for s in saves): log(f"Skipped {bad} files that couldn't be read")
-    log("Adding it all up...")
+    log("Adding it all up..."); progress(.97)
     data = build(saves, year, plugin_names(), templates())
     if not data: raise Problem(f"No FL Studio projects saved in {year} were found there. Try another folder or year.")
     data["songs_audio"] = songs(data.pop("_audio"))
